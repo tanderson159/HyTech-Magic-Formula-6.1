@@ -141,35 +141,45 @@ fun = @(X) costPureFx(X, LongTireData, InitialParameterSet);
 
 % Non-linear least squares fitting formula
 % lsqnonlin will try to minimize the output of the cost function
-X_OPTIM = lsqnonlin(fun, x0, [], [], options);
+% X_OPTIM = lsqnonlin(fun, x0, [], [], options);
 
 % Replace the fitted parameters in the new parameter set
-OptimParameterSet.PCX1 = X_OPTIM(1);
-OptimParameterSet.PDX1 = X_OPTIM(2);
-OptimParameterSet.PDX2 = X_OPTIM(3);
-OptimParameterSet.PDX3 = X_OPTIM(4);
-OptimParameterSet.PEX1 = X_OPTIM(5);
-OptimParameterSet.PEX2 = X_OPTIM(6);
-OptimParameterSet.PEX3 = X_OPTIM(7);
-OptimParameterSet.PEX4 = X_OPTIM(8);
-OptimParameterSet.PKX1 = X_OPTIM(9);
-OptimParameterSet.PKX2 = X_OPTIM(10);
-OptimParameterSet.PKX3 = X_OPTIM(11);
-OptimParameterSet.PHX1 = X_OPTIM(12);
-OptimParameterSet.PHX2 = X_OPTIM(13);
-OptimParameterSet.PVX1 = X_OPTIM(14);
-OptimParameterSet.PVX2 = X_OPTIM(15);
-OptimParameterSet.PPX1 = X_OPTIM(16);
-OptimParameterSet.PPX2 = X_OPTIM(17);
-OptimParameterSet.PPX3 = X_OPTIM(18);
-OptimParameterSet.PPX4 = X_OPTIM(19);
+% OptimParameterSet.PCX1 = X_OPTIM(1);
+% OptimParameterSet.PDX1 = X_OPTIM(2);
+% OptimParameterSet.PDX2 = X_OPTIM(3);
+% OptimParameterSet.PDX3 = X_OPTIM(4);
+% OptimParameterSet.PEX1 = X_OPTIM(5);
+% OptimParameterSet.PEX2 = X_OPTIM(6);
+% OptimParameterSet.PEX3 = X_OPTIM(7);
+% OptimParameterSet.PEX4 = X_OPTIM(8);
+% OptimParameterSet.PKX1 = X_OPTIM(9);
+% OptimParameterSet.PKX2 = X_OPTIM(10);
+% OptimParameterSet.PKX3 = X_OPTIM(11);
+% OptimParameterSet.PHX1 = X_OPTIM(12);
+% OptimParameterSet.PHX2 = X_OPTIM(13);
+% OptimParameterSet.PVX1 = X_OPTIM(14);
+% OptimParameterSet.PVX2 = X_OPTIM(15);
+% OptimParameterSet.PPX1 = X_OPTIM(16);
+% OptimParameterSet.PPX2 = X_OPTIM(17);
+% OptimParameterSet.PPX3 = X_OPTIM(18);
+% OptimParameterSet.PPX4 = X_OPTIM(19);
 
 % === SWEEP ISOLATION ===
 
 % --- Pure Lateral Slip ---
 
-% Extract the times from the raw tire data
-t = data.ET; % sec
+% Extract parameters from raw tire data
+% Correct some units to conform to ISO-W convention
+t = LatTireData.ET; % sec
+fy = LatTireData.FY; % N
+fz = -LatTireData.FZ; % N (pos axis upward)
+sl = LatTireData.SL; % unitless
+sa = deg2rad(LatTireData.SA); % rad
+ia = deg2rad(LatTireData.IA); % rad
+phit = zeros(size(sa)); % 1/m
+v = LatTireData.V ./ 3.6; % m/s
+p = LatTireData.P .* 1000; % Pa
+n = LatTireData.N .* 2 .* pi ./ 60; % rad/s
 
 % Determine the differences in time between each sweep
 timeDiffs = diff(t(:));
@@ -180,66 +190,57 @@ timeThreshold = 20;
 % Determine the start and end indexes
 gapIdx = find(timeDiffs > timeThreshold);
 startIdx = [1; gapIdx + 1];
-endIdx = [gapIdx; height(data)];
+endIdx = [gapIdx; height(LatTireData)];
 
 % Use start and end indexes to separate each sweep
-sweeps = cell(numel(startIdx), 1);
+tSweeps = cell(numel(startIdx), 1);
+fySweeps = cell(numel(startIdx), 1);
+fzSweeps = cell(numel(startIdx), 1);
+slSweeps = cell(numel(startIdx), 1);
+saSweeps = cell(numel(startIdx), 1);
+iaSweeps = cell(numel(startIdx), 1);
+phitSweeps = cell(numel(startIdx), 1);
+vSweeps = cell(numel(startIdx), 1);
+pSweeps = cell(numel(startIdx), 1);
+nSweeps = cell(numel(startIdx), 1);
+
 for i = 1:numel(startIdx)
-    sweeps{i} = t(startIdx(i):endIdx(i), :);
+    tSweeps{i} = t(startIdx(i):endIdx(i), :);
+    fySweeps{i} = fy(startIdx(i):endIdx(i), :);
+    fzSweeps{i} = fz(startIdx(i):endIdx(i), :);
+    slSweeps{i} = sl(startIdx(i):endIdx(i), :);
+    saSweeps{i} = sa(startIdx(i):endIdx(i), :);
+    iaSweeps{i} = ia(startIdx(i):endIdx(i), :);
+    phitSweeps{i} = phit(startIdx(i):endIdx(i), :);
+    vSweeps{i} = v(startIdx(i):endIdx(i), :);
+    pSweeps{i} = p(startIdx(i):endIdx(i), :);
+    nSweeps{i} = n(startIdx(i):endIdx(i), :);
 end
 
 % === PLOT RESULTS ===
 
 % --- Pure Lateral Slip ---
 
-% Extract parameters from raw tire data
-fy = LatTireData.FY; % N
-fz = -LatTireData.FZ; % N (pos axis upward)
-sa = deg2rad(LatTireData.SA); % rad
-ia = deg2rad(LatTireData.IA); % rad
-p = LatTireData.P .* 1000; % Pa
+% Select a sweep to check the fitting quality
+sweepID = 41;
 
-% Filter data to splot specific conditions
-indFz1 = fz > 1000 & fz < 1400;   % 1200 N
-indFz2 = fz > 1500 & fz < 1800;   % 1650 N
-indFz3 = fz > 650 & fz < 1000;    % 760 N
-indIA = ia > -0.01 & ia < 0.01;   % 0 rad
-indP = p > 8e4 & p < 9e4;         % 83160 Pa
-indFz = indFz1 | indFz2 | indFz3;
-filt = indFz & indIA & indP;
-
-% Create data inputs to check the fitting quality
-evalFz1 = ones(100,1) * 1200;
-evalFz2 = ones(100,1) * 1650;
-evalFz3 = ones(100,1) * 760;
-evalNull = zeros(100, 1);
-evalSA = linspace(-0.23, 0.23)';
-evalVx = ones(100, 1) * 16;
-evalP = ones(100, 1) * 83160;
-
-MFinput1 = [evalFz1 evalNull evalSA evalNull evalNull evalVx evalP];
-MFinput2 = [evalFz2 evalNull evalSA evalNull evalNull evalVx evalP];
-MFinput3 = [evalFz3 evalNull evalSA evalNull evalNull evalVx evalP];
+% Create the inputs for MFeval
+MFinput = [fzSweeps{sweepID} slSweeps{sweepID} saSweeps{sweepID} iaSweeps{sweepID} ...
+            phitSweeps{sweepID} vSweeps{sweepID} pSweeps{sweepID} nSweeps{sweepID}];
 
 % Call MFeval with optimized parameters
-MFout1 = mfeval(OptimParameterSet, MFinput1, 211);
-MFout2 = mfeval(OptimParameterSet, MFinput2, 211);
-MFout3 = mfeval(OptimParameterSet, MFinput3, 211);
+MFout = mfeval(OptimParameterSet, MFinput, 211);
 
 % Plot raw data vs. fitted model
 figure;
 hold on;
-plot(sa(filt), fy(filt),'o');
-plot(MFout1(:,8), MFout1(:,2),'-', 'linewidth', 2);
-plot(MFout2(:,8), MFout2(:,2),'-', 'linewidth', 2);
-plot(MFout3(:,8), MFout3(:,2),'-', 'linewidth', 2);
+plot(saSweeps{sweepID}, fySweeps{sweepID},'o');
+plot(MFout(:, 8), MFout(:, 2), '-', 'linewidth', 2);
 grid on;
 xlabel('Slip Angle (rad)');
 ylabel('Lateral Force (N)');
 title('Pure Lateral Slip Fitting');
-legend('Data', 'Model: Fz = 1200N', 'Model: Fz = 1650N', 'Model: Fz = 760N');
-
-% --- Pure Longitudinal Slip ---
+legend('Raw Data', 'Fitted Model');
 
 % --- Other Useful Graphs ---
 % TODO: Add other plots to check fitting quality
