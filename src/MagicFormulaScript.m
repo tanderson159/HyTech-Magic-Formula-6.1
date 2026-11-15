@@ -73,9 +73,10 @@ options.Display = 'iter'; % Updates progress on command window
 % lsqnonlin will try to minimize the output of the cost function
 Y_OPTIM = lsqnonlin(fun, y0, [], [], options);
 
-% Create a copy of the initial parameters and replace the fitted parameters
+% Create a copy of the initial parameters
 OptimParameterSet = InitialParameterSet;
 
+% Replace the fitted parameters in the new parameter set
 OptimParameterSet.PCY1 = Y_OPTIM(1);
 OptimParameterSet.PDY1 = Y_OPTIM(2);
 OptimParameterSet.PDY2 = Y_OPTIM(3);
@@ -163,8 +164,33 @@ OptimParameterSet.PPX2 = X_OPTIM(17);
 OptimParameterSet.PPX3 = X_OPTIM(18);
 OptimParameterSet.PPX4 = X_OPTIM(19);
 
+% === SWEEP ISOLATION ===
+
+% --- Pure Lateral Slip ---
+
+% Extract the times from the raw tire data
+t = data.ET; % sec
+
+% Determine the differences in time between each sweep
+timeDiffs = diff(t(:));
+
+% Define a threshold for the time in between each sweep
+timeThreshold = 20;
+
+% Determine the start and end indexes
+gapIdx = find(timeDiffs > timeThreshold);
+startIdx = [1; gapIdx + 1];
+endIdx = [gapIdx; height(data)];
+
+% Use start and end indexes to separate each sweep
+sweeps = cell(numel(startIdx), 1);
+for i = 1:numel(startIdx)
+    sweeps{i} = t(startIdx(i):endIdx(i), :);
+end
+
 % === PLOT RESULTS ===
-% TODO: Tune plotting output to testing data
+
+% --- Pure Lateral Slip ---
 
 % Extract parameters from raw tire data
 fy = LatTireData.FY; % N
@@ -203,15 +229,20 @@ MFout3 = mfeval(OptimParameterSet, MFinput3, 211);
 % Plot raw data vs. fitted model
 figure;
 hold on;
-plot(sa(filt), fy(filt),'o')
-plot(MFout1(:,8), MFout1(:,2),'-', 'linewidth', 2)
-plot(MFout2(:,8), MFout2(:,2),'-', 'linewidth', 2)
-plot(MFout3(:,8), MFout3(:,2),'-', 'linewidth', 2)
+plot(sa(filt), fy(filt),'o');
+plot(MFout1(:,8), MFout1(:,2),'-', 'linewidth', 2);
+plot(MFout2(:,8), MFout2(:,2),'-', 'linewidth', 2);
+plot(MFout3(:,8), MFout3(:,2),'-', 'linewidth', 2);
 grid on;
 xlabel('Slip Angle (rad)');
 ylabel('Lateral Force (N)');
 title('Pure Lateral Slip Fitting');
 legend('Data', 'Model: Fz = 1200N', 'Model: Fz = 1650N', 'Model: Fz = 760N');
+
+% --- Pure Longitudinal Slip ---
+
+% --- Other Useful Graphs ---
+% TODO: Add other plots to check fitting quality
 
 % === COST FUNCTIONS ===
 
