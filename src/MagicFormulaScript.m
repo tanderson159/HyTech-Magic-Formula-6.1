@@ -17,7 +17,7 @@ LongTireData = load(longDataFile);
 InitialParameterSet = mfeval.readTIR(tirFile);
 
 % Set nominal parameters of the model based on reference data
-InitialParameterSet.UNLOADED_RADIUS = 0.2062; % Unloaded tire radius
+InitialParameterSet.UNLOADED_RADIUS = 0.2032; % Unloaded tire radius
 InitialParameterSet.FNOMIN = 650; % Nominal load
 InitialParameterSet.LONGVL = 10; % Nominal reference speed
 InitialParameterSet.NOMPRES = 70000; % Nominal inflation pressure
@@ -141,28 +141,107 @@ fun = @(X) costPureFx(X, LongTireData, InitialParameterSet);
 
 % Non-linear least squares fitting formula
 % lsqnonlin will try to minimize the output of the cost function
-% X_OPTIM = lsqnonlin(fun, x0, [], [], options);
+X_OPTIM = lsqnonlin(fun, x0, [], [], options);
 
 % Replace the fitted parameters in the new parameter set
-% OptimParameterSet.PCX1 = X_OPTIM(1);
-% OptimParameterSet.PDX1 = X_OPTIM(2);
-% OptimParameterSet.PDX2 = X_OPTIM(3);
-% OptimParameterSet.PDX3 = X_OPTIM(4);
-% OptimParameterSet.PEX1 = X_OPTIM(5);
-% OptimParameterSet.PEX2 = X_OPTIM(6);
-% OptimParameterSet.PEX3 = X_OPTIM(7);
-% OptimParameterSet.PEX4 = X_OPTIM(8);
-% OptimParameterSet.PKX1 = X_OPTIM(9);
-% OptimParameterSet.PKX2 = X_OPTIM(10);
-% OptimParameterSet.PKX3 = X_OPTIM(11);
-% OptimParameterSet.PHX1 = X_OPTIM(12);
-% OptimParameterSet.PHX2 = X_OPTIM(13);
-% OptimParameterSet.PVX1 = X_OPTIM(14);
-% OptimParameterSet.PVX2 = X_OPTIM(15);
-% OptimParameterSet.PPX1 = X_OPTIM(16);
-% OptimParameterSet.PPX2 = X_OPTIM(17);
-% OptimParameterSet.PPX3 = X_OPTIM(18);
-% OptimParameterSet.PPX4 = X_OPTIM(19);
+OptimParameterSet.PCX1 = X_OPTIM(1);
+OptimParameterSet.PDX1 = X_OPTIM(2);
+OptimParameterSet.PDX2 = X_OPTIM(3);
+OptimParameterSet.PDX3 = X_OPTIM(4);
+OptimParameterSet.PEX1 = X_OPTIM(5);
+OptimParameterSet.PEX2 = X_OPTIM(6);
+OptimParameterSet.PEX3 = X_OPTIM(7);
+OptimParameterSet.PEX4 = X_OPTIM(8);
+OptimParameterSet.PKX1 = X_OPTIM(9);
+OptimParameterSet.PKX2 = X_OPTIM(10);
+OptimParameterSet.PKX3 = X_OPTIM(11);
+OptimParameterSet.PHX1 = X_OPTIM(12);
+OptimParameterSet.PHX2 = X_OPTIM(13);
+OptimParameterSet.PVX1 = X_OPTIM(14);
+OptimParameterSet.PVX2 = X_OPTIM(15);
+OptimParameterSet.PPX1 = X_OPTIM(16);
+OptimParameterSet.PPX2 = X_OPTIM(17);
+OptimParameterSet.PPX3 = X_OPTIM(18);
+OptimParameterSet.PPX4 = X_OPTIM(19);
+
+% === FITTING ALIGNING COEFFICIENTS ===
+
+% Create a vector of initial aligning parameters for fitting
+m0 = zeros(1, 29);
+
+m0(1)  = InitialParameterSet.QBZ1;   % Pneumatic-trail slope factor at nominal load
+m0(2)  = InitialParameterSet.QBZ2;   % Variation of trail slope with load
+m0(3)  = InitialParameterSet.QBZ3;   % Variation of trail slope with load squared
+m0(4)  = InitialParameterSet.QBZ4;   % Absolute-camber dependence of trail slope
+m0(5)  = InitialParameterSet.QBZ5;   % Squared-camber dependence of trail slope
+m0(6)  = InitialParameterSet.QBZ9;   % Base contribution to residual-moment slope
+m0(7)  = InitialParameterSet.QBZ10;  % Cornering-stiffness contribution to residual-moment slope
+
+m0(8)  = InitialParameterSet.QCZ1;   % Shape factor for pneumatic trail
+
+m0(9)  = InitialParameterSet.QDZ1;   % Pneumatic-trail magnitude factor at nominal load
+m0(10) = InitialParameterSet.QDZ2;   % Variation of trail magnitude with load
+m0(11) = InitialParameterSet.QDZ3;   % Absolute-camber dependence of trail magnitude
+m0(12) = InitialParameterSet.QDZ4;   % Squared-camber dependence of trail magnitude
+
+m0(13) = InitialParameterSet.QDZ6;   % Residual-moment magnitude factor at nominal load
+m0(14) = InitialParameterSet.QDZ7;   % Variation of residual-moment magnitude with load
+m0(15) = InitialParameterSet.QDZ8;   % Camber contribution to residual-moment magnitude
+m0(16) = InitialParameterSet.QDZ9;   % Load dependence of the camber contribution
+m0(17) = InitialParameterSet.QDZ10;  % Camber-times-absolute-camber contribution
+m0(18) = InitialParameterSet.QDZ11;  % Load dependence of that nonlinear camber contribution
+
+m0(19) = InitialParameterSet.QEZ1;   % Pneumatic-trail curvature at nominal load
+m0(20) = InitialParameterSet.QEZ2;   % Variation of trail curvature with load
+m0(21) = InitialParameterSet.QEZ3;   % Variation of trail curvature with load squared
+m0(22) = InitialParameterSet.QEZ4;   % Slip-angle asymmetry of trail curvature
+m0(23) = InitialParameterSet.QEZ5;   % Camber dependence of trail-curvature asymmetry
+
+m0(24) = InitialParameterSet.QHZ1;   % Trail horizontal shift at nominal load
+m0(25) = InitialParameterSet.QHZ2;   % Variation of trail horizontal shift with load
+m0(26) = InitialParameterSet.QHZ3;   % Camber contribution to trail horizontal shift
+m0(27) = InitialParameterSet.QHZ4;   % Load dependence of the camber-induced shift
+
+m0(28) = InitialParameterSet.PPZ1;   % Pressure effect on pneumatic-trail magnitude
+m0(29) = InitialParameterSet.PPZ2;   % Pressure effect on camber-induced residual moment
+
+% Declare an anonymous cost function using lsqnonlin
+fun = @(M) costPureMz(M, LatTireData, InitialParameterSet);
+
+% Non-linear least squares fitting formula
+% lsqnonlin will try to minimize the output of the cost function
+M_OPTIM = lsqnonlin(fun, m0, [], [], options);
+
+% Replace the fitted parameters in the new parameter set
+OptimParameterSet.QBZ1  = M_OPTIM(1);
+OptimParameterSet.QBZ2  = M_OPTIM(2);
+OptimParameterSet.QBZ3  = M_OPTIM(3);
+OptimParameterSet.QBZ4  = M_OPTIM(4);
+OptimParameterSet.QBZ5  = M_OPTIM(5);
+OptimParameterSet.QBZ9  = M_OPTIM(6);
+OptimParameterSet.QBZ10 = M_OPTIM(7);
+OptimParameterSet.QCZ1  = M_OPTIM(8);
+OptimParameterSet.QDZ1  = M_OPTIM(9);
+OptimParameterSet.QDZ2  = M_OPTIM(10);
+OptimParameterSet.QDZ3  = M_OPTIM(11);
+OptimParameterSet.QDZ4  = M_OPTIM(12);
+OptimParameterSet.QDZ6  = M_OPTIM(13);
+OptimParameterSet.QDZ7  = M_OPTIM(14);
+OptimParameterSet.QDZ8  = M_OPTIM(15);
+OptimParameterSet.QDZ9  = M_OPTIM(16);
+OptimParameterSet.QDZ10 = M_OPTIM(17);
+OptimParameterSet.QDZ11 = M_OPTIM(18);
+OptimParameterSet.QEZ1  = M_OPTIM(19);
+OptimParameterSet.QEZ2  = M_OPTIM(20);
+OptimParameterSet.QEZ3  = M_OPTIM(21);
+OptimParameterSet.QEZ4  = M_OPTIM(22);
+OptimParameterSet.QEZ5  = M_OPTIM(23);
+OptimParameterSet.QHZ1  = M_OPTIM(24);
+OptimParameterSet.QHZ2  = M_OPTIM(25);
+OptimParameterSet.QHZ3  = M_OPTIM(26);
+OptimParameterSet.QHZ4  = M_OPTIM(27);
+OptimParameterSet.PPZ1  = M_OPTIM(28);
+OptimParameterSet.PPZ2  = M_OPTIM(29);
 
 % === SWEEP ISOLATION ===
 
@@ -217,6 +296,44 @@ for i = 1:numel(startIdx)
     nSweeps{i} = n(startIdx(i):endIdx(i), :);
 end
 
+% --- Pure Longitudinal Slip ---
+
+% % Extract parameters from raw tire data
+% % Correct some units to conform to ISO-W convention
+% t = LongTireData.ET; % sec
+% fy = LongTireData.FY; % N
+% fz = -LongTireData.FZ; % N (pos axis upward)
+% sl = LongTireData.SL; % unitless
+% sa = deg2rad(LongTireData.SA); % rad
+% ia = deg2rad(LongTireData.IA); % rad
+% phit = zeros(size(sa)); % 1/m
+% v = LongTireData.V ./ 3.6; % m/s
+% p = LongTireData.P .* 1000; % Pa
+% n = LongTireData.N .* 2 .* pi ./ 60; % rad/s
+
+% % Determine the differences in time between each sweep
+% timeDiffs = diff(t(:));
+
+% % Define a threshold for the time in between each sweep
+% timeThreshold = 20;
+
+% % Determine the start and end indexes
+% gapIdx = find(timeDiffs > timeThreshold);
+% startIdx = [1; gapIdx + 1];
+% endIdx = [gapIdx; height(LatTireData)];
+
+% % Use start and end indexes to separate each sweep
+% tSweeps = cell(numel(startIdx), 1);
+% fySweeps = cell(numel(startIdx), 1);
+% fzSweeps = cell(numel(startIdx), 1);
+% slSweeps = cell(numel(startIdx), 1);
+% saSweeps = cell(numel(startIdx), 1);
+% iaSweeps = cell(numel(startIdx), 1);
+% phitSweeps = cell(numel(startIdx), 1);
+% vSweeps = cell(numel(startIdx), 1);
+% pSweeps = cell(numel(startIdx), 1);
+% nSweeps = cell(numel(startIdx), 1);
+
 % === PLOT RESULTS ===
 
 % --- Pure Lateral Slip ---
@@ -241,6 +358,9 @@ xlabel('Slip Angle (rad)');
 ylabel('Lateral Force (N)');
 title('Pure Lateral Slip Fitting');
 legend('Raw Data', 'Fitted Model');
+
+% --- Pure Longitudinal Slip ---
+% TODO: Create longitudinal force vs. slip ratio plot
 
 % --- Other Useful Graphs ---
 % TODO: Add other plots to check fitting quality
@@ -379,4 +499,14 @@ function [error] = costPureFx(X, Data, ParameterSet)
 
     % Calculate prediction error against the data
     error = fx - fx_pred;
+end
+
+function [error] = costPureMz(M, Data, ParameterSet)
+    % COSTPUREFX Call MFeval and calculate the error between the model and the input data for aligning moment.
+    % Inputs:
+    %   X - Structure that contains the parameters that are being fitted
+    %   Data - Structure that contains the data used to measure the error of the model
+    %   ParameterSet - Structure of MF6.1 parameters (used to call MFeval w/o errors)
+    % Outputs:
+    %   error - The inaccuracy of the guesses of the model compared to the actual data
 end
