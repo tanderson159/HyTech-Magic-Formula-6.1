@@ -735,11 +735,49 @@ function [error] = costCombinedFxFy(C, Data, ParameterSet)
 end
 
 function [error] = costCombinedMz(Q, Data, ParameterSet)
-    % COSTCOMBINEDMz Call MFeval and calculate the error between the model and the input data for combined slip aligning moment.
+    % COSTCOMBINEDMZ Call MFeval and calculate the error between the model and the input data for combined slip aligning moment.
     % Inputs:
-    %   C - Structure that contains the parameters that are being fitted
+    %   Q - Structure that contains the parameters that are being fitted
     %   Data - Structure that contains the data used to measure the error of the model
     %   ParameterSet - Structure of MF6.1 parameters (used to call MFeval w/o errors)
     % Outputs:
     %   error - The inaccuracy of the guesses of the model compared to the actual data
+
+    % Extract the Magic Formula inputs
+    % Correct some units to conform to ISO-W convention
+    mz = Data.MZ; % N-m
+    fz = -Data.FZ; % N (pos axis upward)
+    sl = Data.SL; % unitless
+    sa = deg2rad(Data.SA); % rad
+    ia = deg2rad(Data.IA); % rad
+    phit = zeros(size(sa)); % 1/m
+    v = Data.V ./ 3.6; % m/s
+    p = Data.P .* 1000; % Pa
+    n = Data.N .* 2 .* pi ./ 60; % rad/s
+
+    % Create the inputs for MFeval
+    % NOTE: Turn slip is neglected
+    INPUTS = [fz sl sa ia phit v p n];
+
+    % Select a use mode for MFeval
+    % +1 -> Combined force/moment calculation
+    % +10 -> Revoke alpha-star definition
+    % +200 -> Ignore limit checks
+    USE_MODE = 211;
+
+    % Unpack the parameters that are being fitted
+    % Replace them into the parameter set
+    ParameterSet.SSZ1 = Q(1);  % Base moment arm of Fx contributing to Mz
+    ParameterSet.SSZ2 = Q(2);  % Normalized lateral-force dependence of the moment arm
+    ParameterSet.SSZ3 = Q(3);  % Camber dependence of the moment arm
+    ParameterSet.SSZ4 = Q(4);  % Load dependence of the camber contribution
+
+    % Call MFeval
+    OUTPUT = mfeval(ParameterSet, INPUTS, USE_MODE);
+
+    % Extract Mz from the MFeval output
+    mz_pred = OUTPUT(:, 6);
+
+    % Calculate prediction error against the data
+    error = mz - mz_pred;
 end
