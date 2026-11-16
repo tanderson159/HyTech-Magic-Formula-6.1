@@ -502,11 +502,74 @@ function [error] = costPureFx(X, Data, ParameterSet)
 end
 
 function [error] = costPureMz(M, Data, ParameterSet)
-    % COSTPUREFX Call MFeval and calculate the error between the model and the input data for aligning moment.
+    % COSTPUREMZ Call MFeval and calculate the error between the model and the input data for pure slip aligning moment.
     % Inputs:
-    %   X - Structure that contains the parameters that are being fitted
+    %   M - Structure that contains the parameters that are being fitted
     %   Data - Structure that contains the data used to measure the error of the model
     %   ParameterSet - Structure of MF6.1 parameters (used to call MFeval w/o errors)
     % Outputs:
     %   error - The inaccuracy of the guesses of the model compared to the actual data
+
+    % Extract the Magic Formula inputs
+    % Correct some units to conform to ISO-W convention
+    mz = Data.MZ; % N-m
+    fz = -Data.FZ; % N (pos axis upward)
+    sl = Data.SL; % unitless
+    sa = deg2rad(Data.SA); % rad
+    ia = deg2rad(Data.IA); % rad
+    phit = zeros(size(sa)); % 1/m
+    v = Data.V ./ 3.6; % m/s
+    p = Data.P .* 1000; % Pa
+    n = Data.N .* 2 .* pi ./ 60; % rad/s
+
+    % Create the inputs for MFeval
+    % NOTE: Turn slip is neglected
+    INPUTS = [fz sl sa ia phit v p n];
+
+    % Select a use mode for MFeval
+    % +1 -> Combined force/moment calculation
+    % +10 -> Revoke alpha-star definition
+    % +200 -> Ignore limit checks
+    USE_MODE = 211;
+
+    % Unpack the parameters that are being fitted
+    % Replace them into the ParameterSet
+    ParameterSet.QBZ1   =    M(1);   % Pneumatic-trail slope factor at nominal load
+    ParameterSet.QBZ2   =    M(2);   % Variation of trail slope with load
+    ParameterSet.QBZ3   =    M(3);   % Variation of trail slope with load squared
+    ParameterSet.QBZ4   =    M(4);   % Absolute-camber dependence of trail slope
+    ParameterSet.QBZ5   =    M(5);   % Squared-camber dependence of trail slope
+    ParameterSet.QBZ9   =    M(6);   % Base contribution to residual-moment slope
+    ParameterSet.QBZ10  =    M(7);   % Cornering-stiffness contribution to residual-moment slope
+    ParameterSet.QCZ1   =    M(8);   % Shape factor for pneumatic trail
+    ParameterSet.QDZ1   =    M(9);   % Pneumatic-trail magnitude factor at nominal load
+    ParameterSet.QDZ2   =    M(10);  % Variation of trail magnitude with load
+    ParameterSet.QDZ3   =    M(11);  % Absolute-camber dependence of trail magnitude
+    ParameterSet.QDZ4   =    M(12);  % Squared-camber dependence of trail magnitude
+    ParameterSet.QDZ6   =    M(13);  % Residual-moment magnitude factor at nominal load
+    ParameterSet.QDZ7   =    M(14);  % Variation of residual-moment magnitude with load
+    ParameterSet.QDZ8   =    M(15);  % Camber contribution to residual-moment magnitude
+    ParameterSet.QDZ9   =    M(16);  % Load dependence of the camber contribution
+    ParameterSet.QDZ10  =    M(17);  % Camber-times-absolute-camber contribution
+    ParameterSet.QDZ11  =    M(18);  % Load dependence of that nonlinear camber contribution
+    ParameterSet.QEZ1   =    M(19);  % Pneumatic-trail curvature at nominal load
+    ParameterSet.QEZ2   =    M(20);  % Variation of trail curvature with load
+    ParameterSet.QEZ3   =    M(21);  % Variation of trail curvature with load squared
+    ParameterSet.QEZ4   =    M(22);  % Slip-angle asymmetry of trail curvature
+    ParameterSet.QEZ5   =    M(23);  % Camber dependence of trail-curvature asymmetry
+    ParameterSet.QHZ1   =    M(24);  % Trail horizontal shift at nominal load
+    ParameterSet.QHZ2   =    M(25);  % Variation of trail horizontal shift with load
+    ParameterSet.QHZ3   =    M(26);  % Camber contribution to trail horizontal shift
+    ParameterSet.QHZ4   =    M(27);  % Load dependence of the camber-induced shift
+    ParameterSet.PPZ1   =    M(28);  % Pressure effect on pneumatic-trail magnitude
+    ParameterSet.PPZ2   =    M(29);  % Pressure effect on camber-induced residual moment
+
+    % Call MFeval
+    OUTPUT = mfeval(ParameterSet, INPUTS, USE_MODE);
+
+    % Extract Mz from the MFeval output
+    mz_pred = OUTPUT(:, 1);
+
+    % Calculate prediction error against the data
+    error = mz - mz_pred;
 end
