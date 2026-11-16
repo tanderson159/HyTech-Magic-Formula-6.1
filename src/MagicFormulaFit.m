@@ -243,6 +243,73 @@ OptimParameterSet.QHZ4  = M_OPTIM(27);
 OptimParameterSet.PPZ1  = M_OPTIM(28);
 OptimParameterSet.PPZ2  = M_OPTIM(29);
 
+% === FITTING COMBINED SLIP ===
+
+% Create a vector of initial combined slip parameters for fitting
+c0 = zeros(1, 22);
+
+c0(1)  = InitialParameterSet.RBX1;  % Slope factor for longitudinal-force reduction
+c0(2)  = InitialParameterSet.RBX2;  % Slip-ratio dependence of the slope factor
+c0(3)  = InitialParameterSet.RBX3;  % Camber dependence of the slope factor
+
+c0(4)  = InitialParameterSet.RCX1;  % Shape factor for longitudinal-force reduction
+
+c0(5)  = InitialParameterSet.REX1;  % Curvature factor for longitudinal-force reduction
+c0(6)  = InitialParameterSet.REX2;  % Load dependence of the curvature factor
+
+c0(7)  = InitialParameterSet.RHX1;  % Slip-angle shift for longitudinal-force reduction
+
+c0(8)  = InitialParameterSet.RBY1;  % Slope factor for lateral-force reduction
+c0(9)  = InitialParameterSet.RBY2;  % Slip-angle dependence of the slope factor
+c0(10) = InitialParameterSet.RBY3;  % Slip-angle offset within the slope-factor expression
+c0(11) = InitialParameterSet.RBY4;  % Camber dependence of the slope factor
+
+c0(12) = InitialParameterSet.RCY1;  % Shape factor for lateral-force reduction
+
+c0(13) = InitialParameterSet.REY1;  % Curvature factor for lateral-force reduction
+c0(14) = InitialParameterSet.REY2;  % Load dependence of the curvature factor
+
+c0(15) = InitialParameterSet.RHY1;  % Slip-ratio shift at nominal load
+c0(16) = InitialParameterSet.RHY2;  % Load dependence of the slip-ratio shift
+
+c0(17) = InitialParameterSet.RVY1;  % Magnitude factor for slip-induced lateral-force shift
+c0(18) = InitialParameterSet.RVY2;  % Load dependence of the force-shift magnitude
+c0(19) = InitialParameterSet.RVY3;  % Camber dependence of the force-shift magnitude
+c0(20) = InitialParameterSet.RVY4;  % Slip-angle dependence of the force-shift magnitude
+c0(21) = InitialParameterSet.RVY5;  % Shape factor for slip-ratio dependence of force shift
+c0(22) = InitialParameterSet.RVY6;  % Slip-ratio scaling within the force-shift expression
+
+% Declare an anonymous cost function using lsqnonlin
+fun = @(C) costCombinedFxFy(C, LongTireData, InitialParameterSet);
+
+% Non-linear least squares fitting formula
+% lsqnonlin will try to minimize the output of the cost function
+C_OPTIM = lsqnonlin(fun, c0, [], [], options);
+
+% Replace the fitted parameters in the new parameter set
+OptimParameterSet.RBX1 = C_OPTIM(1);
+OptimParameterSet.RBX2 = C_OPTIM(2);
+OptimParameterSet.RBX3 = C_OPTIM(3);
+OptimParameterSet.RCX1 = C_OPTIM(4);
+OptimParameterSet.REX1 = C_OPTIM(5);
+OptimParameterSet.REX2 = C_OPTIM(6);
+OptimParameterSet.RHX1 = C_OPTIM(7);
+OptimParameterSet.RBY1 = C_OPTIM(8);
+OptimParameterSet.RBY2 = C_OPTIM(9);
+OptimParameterSet.RBY3 = C_OPTIM(10);
+OptimParameterSet.RBY4 = C_OPTIM(11);
+OptimParameterSet.RCY1 = C_OPTIM(12);
+OptimParameterSet.REY1 = C_OPTIM(13);
+OptimParameterSet.REY2 = C_OPTIM(14);
+OptimParameterSet.RHY1 = C_OPTIM(15);
+OptimParameterSet.RHY2 = C_OPTIM(16);
+OptimParameterSet.RVY1 = C_OPTIM(17);
+OptimParameterSet.RVY2 = C_OPTIM(18);
+OptimParameterSet.RVY3 = C_OPTIM(19);
+OptimParameterSet.RVY4 = C_OPTIM(20);
+OptimParameterSet.RVY5 = C_OPTIM(21);
+OptimParameterSet.RVY6 = C_OPTIM(22);
+
 % === SWEEP ISOLATION ===
 
 % --- Pure Lateral Slip ---
@@ -297,6 +364,7 @@ for i = 1:numel(startIdx)
 end
 
 % --- Pure Longitudinal Slip ---
+% TODO: Fix sweep isolation logic for pure longitudinal slip
 
 % % Extract parameters from raw tire data
 % % Correct some units to conform to ISO-W convention
@@ -572,4 +640,14 @@ function [error] = costPureMz(M, Data, ParameterSet)
 
     % Calculate prediction error against the data
     error = mz - mz_pred;
+end
+
+function costCombinedFxFy(C, Data, ParameterSet)
+    % COSTCOMBINEDFXFY Call MFeval and calculate the error between the model and the input data for combined slip.
+    % Inputs:
+    %   C - Structure that contains the parameters that are being fitted
+    %   Data - Structure that contains the data used to measure the error of the model
+    %   ParameterSet - Structure of MF6.1 parameters (used to call MFeval w/o errors)
+    % Outputs:
+    %   error - The inaccuracy of the guesses of the model compared to the actual data
 end
