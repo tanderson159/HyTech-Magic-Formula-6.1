@@ -243,7 +243,7 @@ OptimParameterSet.QHZ4  = M_OPTIM(27);
 OptimParameterSet.PPZ1  = M_OPTIM(28);
 OptimParameterSet.PPZ2  = M_OPTIM(29);
 
-% === FITTING COMBINED SLIP ===
+% === FITTING COMBINED SLIP (FX/FY) ===
 
 % Create a vector of initial combined slip parameters for fitting
 c0 = zeros(1, 22);
@@ -309,6 +309,29 @@ OptimParameterSet.RVY3 = C_OPTIM(19);
 OptimParameterSet.RVY4 = C_OPTIM(20);
 OptimParameterSet.RVY5 = C_OPTIM(21);
 OptimParameterSet.RVY6 = C_OPTIM(22);
+
+% === FITTING COMBINED SLIP (Mz) ===
+
+% Create a vector of initial combined slip parameters for fitting
+q0 = zeros(1, 4);
+
+q0(1) = InitialParameterSet.SSZ1;
+q0(2) = InitialParameterSet.SSZ2;
+q0(3) = InitialParameterSet.SSZ3;
+q0(4) = InitialParameterSet.SSZ4;
+
+% Declare an anonymous cost function using lsqnonlin
+fun = @(Q) costCombinedMz(Q, LongTireData, InitialParameterSet);
+
+% Non-linear least squares fitting formula
+% lsqnonlin will try to minimize the output of the cost function
+Q_OPTIM = lsqnonlin(fun, q0, [], [], options);
+
+% Replace the fitted parameters in the new parameter set
+OptimParameterSet.SSZ1 = Q_OPTIM(1);
+OptimParameterSet.SSZ2 = Q_OPTIM(2);
+OptimParameterSet.SSZ3 = Q_OPTIM(3);
+OptimParameterSet.SSZ4 = Q_OPTIM(4);
 
 % === SWEEP ISOLATION ===
 
@@ -709,4 +732,14 @@ function [error] = costCombinedFxFy(C, Data, ParameterSet)
     % Calculate prediction error against the data
     error = [fx - fx_pred;
             fy - fy_pred];
+end
+
+function [error] = costCombinedMz(Q, Data, ParameterSet)
+    % COSTCOMBINEDMz Call MFeval and calculate the error between the model and the input data for combined slip aligning moment.
+    % Inputs:
+    %   C - Structure that contains the parameters that are being fitted
+    %   Data - Structure that contains the data used to measure the error of the model
+    %   ParameterSet - Structure of MF6.1 parameters (used to call MFeval w/o errors)
+    % Outputs:
+    %   error - The inaccuracy of the guesses of the model compared to the actual data
 end
