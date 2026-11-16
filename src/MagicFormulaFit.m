@@ -467,7 +467,7 @@ function [error] = costPureFy(Y, Data, ParameterSet)
     USE_MODE = 211;
 
     % Unpack the parameters that are being fitted
-    % Replace them into the ParameterSet
+    % Replace them into the parameter set
     ParameterSet.PCY1	=  Y(1);    % Shape factor Cfy for lateral forces
     ParameterSet.PDY1	=  Y(2);    % Lateral friction Muy
     ParameterSet.PDY2	=  Y(3);    % Variation of friction Muy with load
@@ -538,7 +538,7 @@ function [error] = costPureFx(X, Data, ParameterSet)
     USE_MODE = 211;
 
     % Unpack the parameters that are being fitted
-    % Replace them into the ParameterSet
+    % Replace them into the parameter set
     ParameterSet.PCX1   =   X(1);   % Shape factor Cfx for longitudinal force                  
     ParameterSet.PDX1   =   X(2);   % Longitudinal friction coefficient at nominal load        
     ParameterSet.PDX2   =   X(3);   % Variation of longitudinal friction with load             
@@ -601,7 +601,7 @@ function [error] = costPureMz(M, Data, ParameterSet)
     USE_MODE = 211;
 
     % Unpack the parameters that are being fitted
-    % Replace them into the ParameterSet
+    % Replace them into the parameter set
     ParameterSet.QBZ1   =    M(1);   % Pneumatic-trail slope factor at nominal load
     ParameterSet.QBZ2   =    M(2);   % Variation of trail slope with load
     ParameterSet.QBZ3   =    M(3);   % Variation of trail slope with load squared
@@ -636,13 +636,13 @@ function [error] = costPureMz(M, Data, ParameterSet)
     OUTPUT = mfeval(ParameterSet, INPUTS, USE_MODE);
 
     % Extract Mz from the MFeval output
-    mz_pred = OUTPUT(:, 1);
+    mz_pred = OUTPUT(:, 6);
 
     % Calculate prediction error against the data
     error = mz - mz_pred;
 end
 
-function costCombinedFxFy(C, Data, ParameterSet)
+function [error] = costCombinedFxFy(C, Data, ParameterSet)
     % COSTCOMBINEDFXFY Call MFeval and calculate the error between the model and the input data for combined slip.
     % Inputs:
     %   C - Structure that contains the parameters that are being fitted
@@ -650,4 +650,63 @@ function costCombinedFxFy(C, Data, ParameterSet)
     %   ParameterSet - Structure of MF6.1 parameters (used to call MFeval w/o errors)
     % Outputs:
     %   error - The inaccuracy of the guesses of the model compared to the actual data
+
+    % Extract the Magic Formula inputs
+    % Correct some units to conform to ISO-W convention
+    fx = Data.FX; % N
+    fy = Data.FY; % N
+    fz = -Data.FZ; % N (pos axis upward)
+    sl = Data.SL; % unitless
+    sa = deg2rad(Data.SA); % rad
+    ia = deg2rad(Data.IA); % rad
+    phit = zeros(size(sa)); % 1/m
+    v = Data.V ./ 3.6; % m/s
+    p = Data.P .* 1000; % Pa
+    n = Data.N .* 2 .* pi ./ 60; % rad/s
+
+    % Create the inputs for MFeval
+    % NOTE: Turn slip is neglected
+    INPUTS = [fz sl sa ia phit v p n];
+
+    % Select a use mode for MFeval
+    % +1 -> Combined force/moment calculation
+    % +10 -> Revoke alpha-star definition
+    % +200 -> Ignore limit checks
+    USE_MODE = 211;
+
+    % Unpack the parameters that are being fitted
+    % Replace them into the parameter set
+    ParameterSet.RBX1 = C(1);   % Slope factor for longitudinal-force reduction
+    ParameterSet.RBX2 = C(2);   % Slip-ratio dependence of the slope factor
+    ParameterSet.RBX3 = C(3);   % Camber dependence of the slope factor
+    ParameterSet.RCX1 = C(4);   % Shape factor for longitudinal-force reduction
+    ParameterSet.REX1 = C(5);   % Curvature factor for longitudinal-force reduction
+    ParameterSet.REX2 = C(6);   % Load dependence of the curvature factor
+    ParameterSet.RHX1 = C(7);   % Slip-angle shift for longitudinal-force reduction
+    ParameterSet.RBY1 = C(8);   % Slope factor for lateral-force reduction
+    ParameterSet.RBY2 = C(9);   % Slip-angle dependence of the slope factor
+    ParameterSet.RBY3 = C(10);  % Slip-angle offset within the slope-factor expression
+    ParameterSet.RBY4 = C(11);  % Camber dependence of the slope factor
+    ParameterSet.RCY1 = C(12);  % Shape factor for lateral-force reduction
+    ParameterSet.REY1 = C(13);  % Curvature factor for lateral-force reduction
+    ParameterSet.REY2 = C(14);  % Load dependence of the curvature factor
+    ParameterSet.RHY1 = C(15);  % Slip-ratio shift at nominal load
+    ParameterSet.RHY2 = C(16);  % Load dependence of the slip-ratio shift
+    ParameterSet.RVY1 = C(17);  % Magnitude factor for slip-induced lateral-force shift
+    ParameterSet.RVY2 = C(18);  % Load dependence of the force-shift magnitude
+    ParameterSet.RVY3 = C(19);  % Camber dependence of the force-shift magnitude
+    ParameterSet.RVY4 = C(20);  % Slip-angle dependence of the force-shift magnitude
+    ParameterSet.RVY5 = C(21);  % Shape factor for slip-ratio dependence of force shift
+    ParameterSet.RVY6 = C(22);  % Slip-ratio scaling within the force-shift expression
+
+    % Call MFeval
+    OUTPUT = mfeval(ParameterSet, INPUTS, USE_MODE);
+
+    % Extract Fx and Fy from the MFeval output
+    fx_pred = OUTPUT(:, 1);
+    fy_pred = OUTPUT(:, 2);
+
+    % Calculate prediction error against the data
+    error = [fx - fx_pred;
+            fy - fy_pred];
 end
