@@ -52,10 +52,11 @@ fz = -LatTireData.FZ; % N (pos axis upward)
 ia = deg2rad(LatTireData.IA); % rad
 p = LatTireData.P .* 1000; % Pa
 sa = deg2rad(LatTireData.SA); % rad
+sl = LatTireData.SL; % unitless
 
 % Plot some parameters vs. time to help identify each sweep
 figure;
-tiledlayout(4,1);
+tiledlayout(5,1);
 
 ax(1) = nexttile;
 plot(t, sa);
@@ -63,16 +64,21 @@ ylabel('Slip Angle (rad)');
 grid on;
 
 ax(2) = nexttile;
+plot(t, sl);
+ylabel('Slip Ratio');
+grid on;
+
+ax(3) = nexttile;
 plot(t, fz);
 ylabel('Normal Load (N)');
 grid on;
 
-ax(3) = nexttile;
+ax(4) = nexttile;
 plot(t, p);
 ylabel('Pressure (Pa)');
 grid on;
 
-ax(4) = nexttile;
+ax(5) = nexttile;
 plot(t, ia);
 ylabel('Inclination Angle (rad)');
 grid on;
@@ -94,6 +100,10 @@ linkaxes(ax, 'x');
 % 1-16 -> 8 psi
 % 16-42 -> 12 psi
 
+% --- Notes from Run Guide ---
+% 1) SA is NOT held constant during the warm up portion of the drive/brake test
+% 2) Otherwise, SA is held constant
+
 % --- Pure Longitudinal Slip ---
 
 % Extract the relevant parameters for graphing
@@ -102,28 +112,34 @@ t = LongTireData.ET; % sec
 fz = -LongTireData.FZ; % N (pos axis upward)
 ia = deg2rad(LongTireData.IA); % rad
 p = LongTireData.P .* 1000; % Pa
+sa = deg2rad(LongTireData.SA); % rad
 sl = LongTireData.SL; % unitless
 
 % Plot some parameters vs. time to help identify each sweep
 figure;
-tiledlayout(4,1);
+tiledlayout(5,1);
 
 ax(1) = nexttile;
+plot(t, sa);
+ylabel('Slip Angle (rad)');
+grid on;
+
+ax(2) = nexttile;
 plot(t, sl);
 ylabel('Slip Ratio');
 grid on;
 
-ax(2) = nexttile;
+ax(3) = nexttile;
 plot(t, fz);
 ylabel('Normal Load (N)');
 grid on;
 
-ax(3) = nexttile;
+ax(4) = nexttile;
 plot(t, p);
 ylabel('Pressure (Pa)');
 grid on;
 
-ax(4) = nexttile;
+ax(5) = nexttile;
 plot(t, ia);
 ylabel('Inclination Angle (rad)');
 grid on;
