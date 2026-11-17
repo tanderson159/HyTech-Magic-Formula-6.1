@@ -3,7 +3,7 @@
 % Data file paths
 latDataFile = 'data/B1965run16.mat'; % Data for pure lateral slip
 longDataFile = 'data/B1654run36.mat'; % Data for pure longitudinal slip
-tirFile = 'data/HyTech_Hoosier_8in_LC0.tir'; % TODO: Modify parameter list so file fits MF6.1
+tirFile = 'data/HyTech_Hoosier_8in_LC0.tir'; % TIR file from MF52
 
 % Tire model: Hoosier 43075 16x7.5-10 LCO
 % Test type: Free-rolling (cornering)
@@ -17,321 +17,10 @@ LongTireData = load(longDataFile);
 InitialParameterSet = mfeval.readTIR(tirFile);
 
 % Set nominal parameters of the model based on reference data
-InitialParameterSet.UNLOADED_RADIUS = 0.2032; % Unloaded tire radius
-InitialParameterSet.FNOMIN = 650; % Nominal load
-InitialParameterSet.LONGVL = 10; % Nominal reference speed
-InitialParameterSet.NOMPRES = 70000; % Nominal inflation pressure
-
-% === FITTING PURE LATERAL SLIP ===
-
-% Create a vector of initial lateral parameters for fitting
-y0 = zeros(1, 27);
-
-y0(1)  = InitialParameterSet.PCY1;   % Shape factor Cfy for lateral forces
-
-y0(2)  = InitialParameterSet.PDY1;   % Lateral friction Muy
-y0(3)  = InitialParameterSet.PDY2;   % Variation of friction Muy with load
-y0(4)  = InitialParameterSet.PDY3;   % Variation of friction Muy with squared camber
-
-y0(5)  = InitialParameterSet.PEY1;   % Lateral curvature Efy at Fznom
-y0(6)  = InitialParameterSet.PEY2;   % Variation of curvature Efy with load
-y0(7)  = InitialParameterSet.PEY3;   % Zero order camber dependency of curvature Efy
-y0(8)  = InitialParameterSet.PEY4;   % Variation of curvature Efy with camber
-y0(9)  = InitialParameterSet.PEY5;   % Variation of curvature Efy with camber squared
-
-y0(10) = InitialParameterSet.PKY1;   % Mayimum value of stiffness Kfy/Fznom
-y0(11) = InitialParameterSet.PKY2;   % Load at which Kfy reaches mayimum value
-y0(12) = InitialParameterSet.PKY3;   % Variation of Kfy/Fznom with camber
-y0(13) = InitialParameterSet.PKY4;   % Curvature of stiffness Kfy
-y0(14) = InitialParameterSet.PKY5;   % Peak stiffness variation with camber squared
-y0(15) = InitialParameterSet.PKY6;   % Fy camber stiffness factor
-y0(16) = InitialParameterSet.PKY7;   % Vertical load dependency of camber stiffness
-
-y0(17) = InitialParameterSet.PHY1;   % Horizontal shift Shy at Fznom
-y0(18) = InitialParameterSet.PHY2;   % Variation of shift Shy with load
-
-y0(19) = InitialParameterSet.PVY1;   % Vertical shift in Svy/Fz at Fznom
-y0(20) = InitialParameterSet.PVY2;   % Variation of shift Svy/Fz with load
-y0(21) = InitialParameterSet.PVY3;   % Variation of shift Svy/Fz with camber
-y0(22) = InitialParameterSet.PVY4;   % Variation of shift Svy/Fz with camber and load
-
-y0(23) = InitialParameterSet.PPY1;   % Influence of inflation pressure on cornering stiffness
-y0(24) = InitialParameterSet.PPY2;   % Influence of inflation pressure on dependency of nominal tyre load on cornering stiffness
-y0(25) = InitialParameterSet.PPY3;   % Linear influence of inflation pressure on lateral peak friction
-y0(26) = InitialParameterSet.PPY4;   % Quadratic influence of inflation pressure on lateral peak friction
-y0(27) = InitialParameterSet.PPY5;   % Influence of inflation pressure on camber stiffness
-
-% Declare an anonymous cost function using lsqnonlin
-fun = @(Y) costPureFy(Y, LatTireData, InitialParameterSet);
-
-% Options for the fitting function (lsqnonlin)
-options.TolFun = 1e-08; % Function tolerance
-options.MaxFunEvals = 9999; % Maximum number of function calls
-options.Display = 'iter'; % Updates progress on command window
-
-% Non-linear least squares fitting formula
-% lsqnonlin will try to minimize the output of the cost function
-Y_OPTIM = lsqnonlin(fun, y0, [], [], options);
-
-% Create a copy of the initial parameters
-OptimParameterSet = InitialParameterSet;
-
-% Replace the fitted parameters in the new parameter set
-OptimParameterSet.PCY1 = Y_OPTIM(1);
-OptimParameterSet.PDY1 = Y_OPTIM(2);
-OptimParameterSet.PDY2 = Y_OPTIM(3);
-OptimParameterSet.PDY3 = Y_OPTIM(4);
-OptimParameterSet.PEY1 = Y_OPTIM(5);
-OptimParameterSet.PEY2 = Y_OPTIM(6);
-OptimParameterSet.PEY3 = Y_OPTIM(7);
-OptimParameterSet.PEY4 = Y_OPTIM(8);
-OptimParameterSet.PEY5 = Y_OPTIM(9);
-OptimParameterSet.PKY1 = Y_OPTIM(10);
-OptimParameterSet.PKY2 = Y_OPTIM(11);
-OptimParameterSet.PKY3 = Y_OPTIM(12);
-OptimParameterSet.PKY4 = Y_OPTIM(13);
-OptimParameterSet.PKY5 = Y_OPTIM(14);
-OptimParameterSet.PKY6 = Y_OPTIM(15);
-OptimParameterSet.PKY7 = Y_OPTIM(16);
-OptimParameterSet.PHY1 = Y_OPTIM(17);
-OptimParameterSet.PHY2 = Y_OPTIM(18);
-OptimParameterSet.PVY1 = Y_OPTIM(19);
-OptimParameterSet.PVY2 = Y_OPTIM(20);
-OptimParameterSet.PVY3 = Y_OPTIM(21);
-OptimParameterSet.PVY4 = Y_OPTIM(22);
-OptimParameterSet.PPY1 = Y_OPTIM(23);
-OptimParameterSet.PPY2 = Y_OPTIM(24);
-OptimParameterSet.PPY3 = Y_OPTIM(25);
-OptimParameterSet.PPY4 = Y_OPTIM(26);
-OptimParameterSet.PPY5 = Y_OPTIM(27);
-
-% === FITTING PURE LONGITUDINAL SLIP ===
-
-% Create a vector of initial longitudinal parameters for fitting
-x0 = zeros(1, 19);
-
-x0(1)  = InitialParameterSet.PCX1;  % Shape factor Cfx for longitudinal force
-
-x0(2)  = InitialParameterSet.PDX1;  % Longitudinal friction coefficient at nominal load
-x0(3)  = InitialParameterSet.PDX2;  % Variation of longitudinal friction with load
-x0(4)  = InitialParameterSet.PDX3;  % Variation of longitudinal friction with squared camber
-
-x0(5)  = InitialParameterSet.PEX1;  % Longitudinal curvature Efx at nominal load
-x0(6)  = InitialParameterSet.PEX2;  % Variation of curvature with load
-x0(7)  = InitialParameterSet.PEX3;  % Variation of curvature with load squared
-x0(8)  = InitialParameterSet.PEX4;  % Slip-sign dependence of curvature (drive/brake asymmetry)
-
-x0(9)  = InitialParameterSet.PKX1;  % Longitudinal slip stiffness Kfx/Fz at nominal load
-x0(10) = InitialParameterSet.PKX2;  % Load dependence of the slip-stiffness prefactor
-x0(11) = InitialParameterSet.PKX3;  % Exponential load dependence of slip stiffness
-
-x0(12) = InitialParameterSet.PHX1;  % Horizontal shift Shx at nominal load
-x0(13) = InitialParameterSet.PHX2;  % Variation of horizontal shift with load
-
-x0(14) = InitialParameterSet.PVX1;  % Vertical shift Svx/Fz at nominal load
-x0(15) = InitialParameterSet.PVX2;  % Variation of normalized vertical shift with load
-
-x0(16) = InitialParameterSet.PPX1;  % Linear pressure effect on longitudinal slip stiffness
-x0(17) = InitialParameterSet.PPX2;  % Quadratic pressure effect on longitudinal slip stiffness
-x0(18) = InitialParameterSet.PPX3;  % Linear pressure effect on longitudinal friction
-x0(19) = InitialParameterSet.PPX4;  % Quadratic pressure effect on longitudinal friction
-
-% Declare an anonymous cost function using lsqnonlin
-fun = @(X) costPureFx(X, LongTireData, InitialParameterSet);
-
-% Non-linear least squares fitting formula
-% lsqnonlin will try to minimize the output of the cost function
-X_OPTIM = lsqnonlin(fun, x0, [], [], options);
-
-% Replace the fitted parameters in the new parameter set
-OptimParameterSet.PCX1 = X_OPTIM(1);
-OptimParameterSet.PDX1 = X_OPTIM(2);
-OptimParameterSet.PDX2 = X_OPTIM(3);
-OptimParameterSet.PDX3 = X_OPTIM(4);
-OptimParameterSet.PEX1 = X_OPTIM(5);
-OptimParameterSet.PEX2 = X_OPTIM(6);
-OptimParameterSet.PEX3 = X_OPTIM(7);
-OptimParameterSet.PEX4 = X_OPTIM(8);
-OptimParameterSet.PKX1 = X_OPTIM(9);
-OptimParameterSet.PKX2 = X_OPTIM(10);
-OptimParameterSet.PKX3 = X_OPTIM(11);
-OptimParameterSet.PHX1 = X_OPTIM(12);
-OptimParameterSet.PHX2 = X_OPTIM(13);
-OptimParameterSet.PVX1 = X_OPTIM(14);
-OptimParameterSet.PVX2 = X_OPTIM(15);
-OptimParameterSet.PPX1 = X_OPTIM(16);
-OptimParameterSet.PPX2 = X_OPTIM(17);
-OptimParameterSet.PPX3 = X_OPTIM(18);
-OptimParameterSet.PPX4 = X_OPTIM(19);
-
-% === FITTING ALIGNING COEFFICIENTS ===
-
-% Create a vector of initial aligning parameters for fitting
-m0 = zeros(1, 29);
-
-m0(1)  = InitialParameterSet.QBZ1;   % Pneumatic-trail slope factor at nominal load
-m0(2)  = InitialParameterSet.QBZ2;   % Variation of trail slope with load
-m0(3)  = InitialParameterSet.QBZ3;   % Variation of trail slope with load squared
-m0(4)  = InitialParameterSet.QBZ4;   % Absolute-camber dependence of trail slope
-m0(5)  = InitialParameterSet.QBZ5;   % Squared-camber dependence of trail slope
-m0(6)  = InitialParameterSet.QBZ9;   % Base contribution to residual-moment slope
-m0(7)  = InitialParameterSet.QBZ10;  % Cornering-stiffness contribution to residual-moment slope
-
-m0(8)  = InitialParameterSet.QCZ1;   % Shape factor for pneumatic trail
-
-m0(9)  = InitialParameterSet.QDZ1;   % Pneumatic-trail magnitude factor at nominal load
-m0(10) = InitialParameterSet.QDZ2;   % Variation of trail magnitude with load
-m0(11) = InitialParameterSet.QDZ3;   % Absolute-camber dependence of trail magnitude
-m0(12) = InitialParameterSet.QDZ4;   % Squared-camber dependence of trail magnitude
-
-m0(13) = InitialParameterSet.QDZ6;   % Residual-moment magnitude factor at nominal load
-m0(14) = InitialParameterSet.QDZ7;   % Variation of residual-moment magnitude with load
-m0(15) = InitialParameterSet.QDZ8;   % Camber contribution to residual-moment magnitude
-m0(16) = InitialParameterSet.QDZ9;   % Load dependence of the camber contribution
-m0(17) = InitialParameterSet.QDZ10;  % Camber-times-absolute-camber contribution
-m0(18) = InitialParameterSet.QDZ11;  % Load dependence of that nonlinear camber contribution
-
-m0(19) = InitialParameterSet.QEZ1;   % Pneumatic-trail curvature at nominal load
-m0(20) = InitialParameterSet.QEZ2;   % Variation of trail curvature with load
-m0(21) = InitialParameterSet.QEZ3;   % Variation of trail curvature with load squared
-m0(22) = InitialParameterSet.QEZ4;   % Slip-angle asymmetry of trail curvature
-m0(23) = InitialParameterSet.QEZ5;   % Camber dependence of trail-curvature asymmetry
-
-m0(24) = InitialParameterSet.QHZ1;   % Trail horizontal shift at nominal load
-m0(25) = InitialParameterSet.QHZ2;   % Variation of trail horizontal shift with load
-m0(26) = InitialParameterSet.QHZ3;   % Camber contribution to trail horizontal shift
-m0(27) = InitialParameterSet.QHZ4;   % Load dependence of the camber-induced shift
-
-m0(28) = InitialParameterSet.PPZ1;   % Pressure effect on pneumatic-trail magnitude
-m0(29) = InitialParameterSet.PPZ2;   % Pressure effect on camber-induced residual moment
-
-% Declare an anonymous cost function using lsqnonlin
-fun = @(M) costPureMz(M, LatTireData, InitialParameterSet);
-
-% Non-linear least squares fitting formula
-% lsqnonlin will try to minimize the output of the cost function
-M_OPTIM = lsqnonlin(fun, m0, [], [], options);
-
-% Replace the fitted parameters in the new parameter set
-OptimParameterSet.QBZ1  = M_OPTIM(1);
-OptimParameterSet.QBZ2  = M_OPTIM(2);
-OptimParameterSet.QBZ3  = M_OPTIM(3);
-OptimParameterSet.QBZ4  = M_OPTIM(4);
-OptimParameterSet.QBZ5  = M_OPTIM(5);
-OptimParameterSet.QBZ9  = M_OPTIM(6);
-OptimParameterSet.QBZ10 = M_OPTIM(7);
-OptimParameterSet.QCZ1  = M_OPTIM(8);
-OptimParameterSet.QDZ1  = M_OPTIM(9);
-OptimParameterSet.QDZ2  = M_OPTIM(10);
-OptimParameterSet.QDZ3  = M_OPTIM(11);
-OptimParameterSet.QDZ4  = M_OPTIM(12);
-OptimParameterSet.QDZ6  = M_OPTIM(13);
-OptimParameterSet.QDZ7  = M_OPTIM(14);
-OptimParameterSet.QDZ8  = M_OPTIM(15);
-OptimParameterSet.QDZ9  = M_OPTIM(16);
-OptimParameterSet.QDZ10 = M_OPTIM(17);
-OptimParameterSet.QDZ11 = M_OPTIM(18);
-OptimParameterSet.QEZ1  = M_OPTIM(19);
-OptimParameterSet.QEZ2  = M_OPTIM(20);
-OptimParameterSet.QEZ3  = M_OPTIM(21);
-OptimParameterSet.QEZ4  = M_OPTIM(22);
-OptimParameterSet.QEZ5  = M_OPTIM(23);
-OptimParameterSet.QHZ1  = M_OPTIM(24);
-OptimParameterSet.QHZ2  = M_OPTIM(25);
-OptimParameterSet.QHZ3  = M_OPTIM(26);
-OptimParameterSet.QHZ4  = M_OPTIM(27);
-OptimParameterSet.PPZ1  = M_OPTIM(28);
-OptimParameterSet.PPZ2  = M_OPTIM(29);
-
-% === FITTING COMBINED SLIP (FX/FY) ===
-
-% Create a vector of initial combined slip parameters for fitting
-c0 = zeros(1, 22);
-
-c0(1)  = InitialParameterSet.RBX1;  % Slope factor for longitudinal-force reduction
-c0(2)  = InitialParameterSet.RBX2;  % Slip-ratio dependence of the slope factor
-c0(3)  = InitialParameterSet.RBX3;  % Camber dependence of the slope factor
-
-c0(4)  = InitialParameterSet.RCX1;  % Shape factor for longitudinal-force reduction
-
-c0(5)  = InitialParameterSet.REX1;  % Curvature factor for longitudinal-force reduction
-c0(6)  = InitialParameterSet.REX2;  % Load dependence of the curvature factor
-
-c0(7)  = InitialParameterSet.RHX1;  % Slip-angle shift for longitudinal-force reduction
-
-c0(8)  = InitialParameterSet.RBY1;  % Slope factor for lateral-force reduction
-c0(9)  = InitialParameterSet.RBY2;  % Slip-angle dependence of the slope factor
-c0(10) = InitialParameterSet.RBY3;  % Slip-angle offset within the slope-factor expression
-c0(11) = InitialParameterSet.RBY4;  % Camber dependence of the slope factor
-
-c0(12) = InitialParameterSet.RCY1;  % Shape factor for lateral-force reduction
-
-c0(13) = InitialParameterSet.REY1;  % Curvature factor for lateral-force reduction
-c0(14) = InitialParameterSet.REY2;  % Load dependence of the curvature factor
-
-c0(15) = InitialParameterSet.RHY1;  % Slip-ratio shift at nominal load
-c0(16) = InitialParameterSet.RHY2;  % Load dependence of the slip-ratio shift
-
-c0(17) = InitialParameterSet.RVY1;  % Magnitude factor for slip-induced lateral-force shift
-c0(18) = InitialParameterSet.RVY2;  % Load dependence of the force-shift magnitude
-c0(19) = InitialParameterSet.RVY3;  % Camber dependence of the force-shift magnitude
-c0(20) = InitialParameterSet.RVY4;  % Slip-angle dependence of the force-shift magnitude
-c0(21) = InitialParameterSet.RVY5;  % Shape factor for slip-ratio dependence of force shift
-c0(22) = InitialParameterSet.RVY6;  % Slip-ratio scaling within the force-shift expression
-
-% Declare an anonymous cost function using lsqnonlin
-fun = @(C) costCombinedFxFy(C, LongTireData, InitialParameterSet);
-
-% Non-linear least squares fitting formula
-% lsqnonlin will try to minimize the output of the cost function
-C_OPTIM = lsqnonlin(fun, c0, [], [], options);
-
-% Replace the fitted parameters in the new parameter set
-OptimParameterSet.RBX1 = C_OPTIM(1);
-OptimParameterSet.RBX2 = C_OPTIM(2);
-OptimParameterSet.RBX3 = C_OPTIM(3);
-OptimParameterSet.RCX1 = C_OPTIM(4);
-OptimParameterSet.REX1 = C_OPTIM(5);
-OptimParameterSet.REX2 = C_OPTIM(6);
-OptimParameterSet.RHX1 = C_OPTIM(7);
-OptimParameterSet.RBY1 = C_OPTIM(8);
-OptimParameterSet.RBY2 = C_OPTIM(9);
-OptimParameterSet.RBY3 = C_OPTIM(10);
-OptimParameterSet.RBY4 = C_OPTIM(11);
-OptimParameterSet.RCY1 = C_OPTIM(12);
-OptimParameterSet.REY1 = C_OPTIM(13);
-OptimParameterSet.REY2 = C_OPTIM(14);
-OptimParameterSet.RHY1 = C_OPTIM(15);
-OptimParameterSet.RHY2 = C_OPTIM(16);
-OptimParameterSet.RVY1 = C_OPTIM(17);
-OptimParameterSet.RVY2 = C_OPTIM(18);
-OptimParameterSet.RVY3 = C_OPTIM(19);
-OptimParameterSet.RVY4 = C_OPTIM(20);
-OptimParameterSet.RVY5 = C_OPTIM(21);
-OptimParameterSet.RVY6 = C_OPTIM(22);
-
-% === FITTING COMBINED SLIP (Mz) ===
-
-% Create a vector of initial combined slip parameters for fitting
-q0 = zeros(1, 4);
-
-q0(1) = InitialParameterSet.SSZ1;
-q0(2) = InitialParameterSet.SSZ2;
-q0(3) = InitialParameterSet.SSZ3;
-q0(4) = InitialParameterSet.SSZ4;
-
-% Declare an anonymous cost function using lsqnonlin
-fun = @(Q) costCombinedMz(Q, LongTireData, InitialParameterSet);
-
-% Non-linear least squares fitting formula
-% lsqnonlin will try to minimize the output of the cost function
-Q_OPTIM = lsqnonlin(fun, q0, [], [], options);
-
-% Replace the fitted parameters in the new parameter set
-OptimParameterSet.SSZ1 = Q_OPTIM(1);
-OptimParameterSet.SSZ2 = Q_OPTIM(2);
-OptimParameterSet.SSZ3 = Q_OPTIM(3);
-OptimParameterSet.SSZ4 = Q_OPTIM(4);
+% InitialParameterSet.UNLOADED_RADIUS = 0.2032; % Unloaded tire radius
+% InitialParameterSet.FNOMIN = 650; % Nominal load
+% InitialParameterSet.LONGVL = 10; % Nominal reference speed
+% InitialParameterSet.NOMPRES = 70000; % Nominal inflation pressure
 
 % === SWEEP ISOLATION ===
 
@@ -425,36 +114,316 @@ end
 % pSweeps = cell(numel(startIdx), 1);
 % nSweeps = cell(numel(startIdx), 1);
 
-% === PLOT RESULTS ===
+% === STAGE 1: PURE LATERAL SLIP ===
 
-% --- Pure Lateral Slip ---
+% Create a vector of initial lateral parameters for fitting
+y0 = zeros(1, 27);
 
-% Select a sweep to check the fitting quality
-sweepID = 41;
+y0(1)  = InitialParameterSet.PCY1;   % Shape factor Cfy for lateral forces
 
-% Create the inputs for MFeval
-MFinput = [fzSweeps{sweepID} slSweeps{sweepID} saSweeps{sweepID} iaSweeps{sweepID} ...
-            phitSweeps{sweepID} vSweeps{sweepID} pSweeps{sweepID} nSweeps{sweepID}];
+y0(2)  = InitialParameterSet.PDY1;   % Lateral friction Muy
+y0(3)  = InitialParameterSet.PDY2;   % Variation of friction Muy with load
+y0(4)  = InitialParameterSet.PDY3;   % Variation of friction Muy with squared camber
 
-% Call MFeval with optimized parameters
-MFout = mfeval(OptimParameterSet, MFinput, 211);
+y0(5)  = InitialParameterSet.PEY1;   % Lateral curvature Efy at Fznom
+y0(6)  = InitialParameterSet.PEY2;   % Variation of curvature Efy with load
+y0(7)  = InitialParameterSet.PEY3;   % Zero order camber dependency of curvature Efy
+y0(8)  = InitialParameterSet.PEY4;   % Variation of curvature Efy with camber
+y0(9)  = InitialParameterSet.PEY5;   % Variation of curvature Efy with camber squared
 
-% Plot raw data vs. fitted model
-figure;
-hold on;
-plot(saSweeps{sweepID}, fySweeps{sweepID},'o');
-plot(MFout(:, 8), MFout(:, 2), '-', 'linewidth', 2);
-grid on;
-xlabel('Slip Angle (rad)');
-ylabel('Lateral Force (N)');
-title('Pure Lateral Slip Fitting');
-legend('Raw Data', 'Fitted Model');
+y0(10) = InitialParameterSet.PKY1;   % Mayimum value of stiffness Kfy/Fznom
+y0(11) = InitialParameterSet.PKY2;   % Load at which Kfy reaches mayimum value
+y0(12) = InitialParameterSet.PKY3;   % Variation of Kfy/Fznom with camber
+y0(13) = InitialParameterSet.PKY4;   % Curvature of stiffness Kfy
+y0(14) = InitialParameterSet.PKY5;   % Peak stiffness variation with camber squared
+y0(15) = InitialParameterSet.PKY6;   % Fy camber stiffness factor
+y0(16) = InitialParameterSet.PKY7;   % Vertical load dependency of camber stiffness
 
-% --- Pure Longitudinal Slip ---
-% TODO: Create longitudinal force vs. slip ratio plot
+y0(17) = InitialParameterSet.PHY1;   % Horizontal shift Shy at Fznom
+y0(18) = InitialParameterSet.PHY2;   % Variation of shift Shy with load
 
-% --- Other Useful Graphs ---
-% TODO: Add other plots to check fitting quality
+y0(19) = InitialParameterSet.PVY1;   % Vertical shift in Svy/Fz at Fznom
+y0(20) = InitialParameterSet.PVY2;   % Variation of shift Svy/Fz with load
+y0(21) = InitialParameterSet.PVY3;   % Variation of shift Svy/Fz with camber
+y0(22) = InitialParameterSet.PVY4;   % Variation of shift Svy/Fz with camber and load
+
+y0(23) = InitialParameterSet.PPY1;   % Influence of inflation pressure on cornering stiffness
+y0(24) = InitialParameterSet.PPY2;   % Influence of inflation pressure on dependency of nominal tyre load on cornering stiffness
+y0(25) = InitialParameterSet.PPY3;   % Linear influence of inflation pressure on lateral peak friction
+y0(26) = InitialParameterSet.PPY4;   % Quadratic influence of inflation pressure on lateral peak friction
+y0(27) = InitialParameterSet.PPY5;   % Influence of inflation pressure on camber stiffness
+
+% Declare an anonymous cost function using lsqnonlin
+fun = @(Y) costPureFy(Y, LatTireData, InitialParameterSet);
+
+% Options for the fitting function (lsqnonlin)
+options.TolFun = 1e-08; % Function tolerance
+options.MaxFunEvals = 9999; % Maximum number of function calls
+options.Display = 'iter'; % Updates progress on command window
+
+% Non-linear least squares fitting formula
+% lsqnonlin will try to minimize the output of the cost function
+Y_OPTIM = lsqnonlin(fun, y0, [], [], options);
+
+% Create a copy of the initial parameters
+OptimParameterSet = InitialParameterSet;
+
+% Replace the fitted parameters in the new parameter set
+OptimParameterSet.PCY1 = Y_OPTIM(1);
+OptimParameterSet.PDY1 = Y_OPTIM(2);
+OptimParameterSet.PDY2 = Y_OPTIM(3);
+OptimParameterSet.PDY3 = Y_OPTIM(4);
+OptimParameterSet.PEY1 = Y_OPTIM(5);
+OptimParameterSet.PEY2 = Y_OPTIM(6);
+OptimParameterSet.PEY3 = Y_OPTIM(7);
+OptimParameterSet.PEY4 = Y_OPTIM(8);
+OptimParameterSet.PEY5 = Y_OPTIM(9);
+OptimParameterSet.PKY1 = Y_OPTIM(10);
+OptimParameterSet.PKY2 = Y_OPTIM(11);
+OptimParameterSet.PKY3 = Y_OPTIM(12);
+OptimParameterSet.PKY4 = Y_OPTIM(13);
+OptimParameterSet.PKY5 = Y_OPTIM(14);
+OptimParameterSet.PKY6 = Y_OPTIM(15);
+OptimParameterSet.PKY7 = Y_OPTIM(16);
+OptimParameterSet.PHY1 = Y_OPTIM(17);
+OptimParameterSet.PHY2 = Y_OPTIM(18);
+OptimParameterSet.PVY1 = Y_OPTIM(19);
+OptimParameterSet.PVY2 = Y_OPTIM(20);
+OptimParameterSet.PVY3 = Y_OPTIM(21);
+OptimParameterSet.PVY4 = Y_OPTIM(22);
+OptimParameterSet.PPY1 = Y_OPTIM(23);
+OptimParameterSet.PPY2 = Y_OPTIM(24);
+OptimParameterSet.PPY3 = Y_OPTIM(25);
+OptimParameterSet.PPY4 = Y_OPTIM(26);
+OptimParameterSet.PPY5 = Y_OPTIM(27);
+
+% === STAGE 2: PURE LONGITUDINAL SLIP ===
+
+% Create a vector of initial longitudinal parameters for fitting
+x0 = zeros(1, 19);
+
+x0(1)  = InitialParameterSet.PCX1;  % Shape factor Cfx for longitudinal force
+
+x0(2)  = InitialParameterSet.PDX1;  % Longitudinal friction coefficient at nominal load
+x0(3)  = InitialParameterSet.PDX2;  % Variation of longitudinal friction with load
+x0(4)  = InitialParameterSet.PDX3;  % Variation of longitudinal friction with squared camber
+
+x0(5)  = InitialParameterSet.PEX1;  % Longitudinal curvature Efx at nominal load
+x0(6)  = InitialParameterSet.PEX2;  % Variation of curvature with load
+x0(7)  = InitialParameterSet.PEX3;  % Variation of curvature with load squared
+x0(8)  = InitialParameterSet.PEX4;  % Slip-sign dependence of curvature (drive/brake asymmetry)
+
+x0(9)  = InitialParameterSet.PKX1;  % Longitudinal slip stiffness Kfx/Fz at nominal load
+x0(10) = InitialParameterSet.PKX2;  % Load dependence of the slip-stiffness prefactor
+x0(11) = InitialParameterSet.PKX3;  % Exponential load dependence of slip stiffness
+
+x0(12) = InitialParameterSet.PHX1;  % Horizontal shift Shx at nominal load
+x0(13) = InitialParameterSet.PHX2;  % Variation of horizontal shift with load
+
+x0(14) = InitialParameterSet.PVX1;  % Vertical shift Svx/Fz at nominal load
+x0(15) = InitialParameterSet.PVX2;  % Variation of normalized vertical shift with load
+
+x0(16) = InitialParameterSet.PPX1;  % Linear pressure effect on longitudinal slip stiffness
+x0(17) = InitialParameterSet.PPX2;  % Quadratic pressure effect on longitudinal slip stiffness
+x0(18) = InitialParameterSet.PPX3;  % Linear pressure effect on longitudinal friction
+x0(19) = InitialParameterSet.PPX4;  % Quadratic pressure effect on longitudinal friction
+
+% Declare an anonymous cost function using lsqnonlin
+fun = @(X) costPureFx(X, LongTireData, InitialParameterSet);
+
+% Non-linear least squares fitting formula
+% lsqnonlin will try to minimize the output of the cost function
+X_OPTIM = lsqnonlin(fun, x0, [], [], options);
+
+% Replace the fitted parameters in the new parameter set
+OptimParameterSet.PCX1 = X_OPTIM(1);
+OptimParameterSet.PDX1 = X_OPTIM(2);
+OptimParameterSet.PDX2 = X_OPTIM(3);
+OptimParameterSet.PDX3 = X_OPTIM(4);
+OptimParameterSet.PEX1 = X_OPTIM(5);
+OptimParameterSet.PEX2 = X_OPTIM(6);
+OptimParameterSet.PEX3 = X_OPTIM(7);
+OptimParameterSet.PEX4 = X_OPTIM(8);
+OptimParameterSet.PKX1 = X_OPTIM(9);
+OptimParameterSet.PKX2 = X_OPTIM(10);
+OptimParameterSet.PKX3 = X_OPTIM(11);
+OptimParameterSet.PHX1 = X_OPTIM(12);
+OptimParameterSet.PHX2 = X_OPTIM(13);
+OptimParameterSet.PVX1 = X_OPTIM(14);
+OptimParameterSet.PVX2 = X_OPTIM(15);
+OptimParameterSet.PPX1 = X_OPTIM(16);
+OptimParameterSet.PPX2 = X_OPTIM(17);
+OptimParameterSet.PPX3 = X_OPTIM(18);
+OptimParameterSet.PPX4 = X_OPTIM(19);
+
+% === STAGE 3: ALIGNING COEFFICIENTS ===
+
+% Create a vector of initial aligning parameters for fitting
+m0 = zeros(1, 29);
+
+m0(1)  = InitialParameterSet.QBZ1;   % Pneumatic-trail slope factor at nominal load
+m0(2)  = InitialParameterSet.QBZ2;   % Variation of trail slope with load
+m0(3)  = InitialParameterSet.QBZ3;   % Variation of trail slope with load squared
+m0(4)  = InitialParameterSet.QBZ4;   % Absolute-camber dependence of trail slope
+m0(5)  = InitialParameterSet.QBZ5;   % Squared-camber dependence of trail slope
+m0(6)  = InitialParameterSet.QBZ9;   % Base contribution to residual-moment slope
+m0(7)  = InitialParameterSet.QBZ10;  % Cornering-stiffness contribution to residual-moment slope
+
+m0(8)  = InitialParameterSet.QCZ1;   % Shape factor for pneumatic trail
+
+m0(9)  = InitialParameterSet.QDZ1;   % Pneumatic-trail magnitude factor at nominal load
+m0(10) = InitialParameterSet.QDZ2;   % Variation of trail magnitude with load
+m0(11) = InitialParameterSet.QDZ3;   % Absolute-camber dependence of trail magnitude
+m0(12) = InitialParameterSet.QDZ4;   % Squared-camber dependence of trail magnitude
+
+m0(13) = InitialParameterSet.QDZ6;   % Residual-moment magnitude factor at nominal load
+m0(14) = InitialParameterSet.QDZ7;   % Variation of residual-moment magnitude with load
+m0(15) = InitialParameterSet.QDZ8;   % Camber contribution to residual-moment magnitude
+m0(16) = InitialParameterSet.QDZ9;   % Load dependence of the camber contribution
+m0(17) = InitialParameterSet.QDZ10;  % Camber-times-absolute-camber contribution
+m0(18) = InitialParameterSet.QDZ11;  % Load dependence of that nonlinear camber contribution
+
+m0(19) = InitialParameterSet.QEZ1;   % Pneumatic-trail curvature at nominal load
+m0(20) = InitialParameterSet.QEZ2;   % Variation of trail curvature with load
+m0(21) = InitialParameterSet.QEZ3;   % Variation of trail curvature with load squared
+m0(22) = InitialParameterSet.QEZ4;   % Slip-angle asymmetry of trail curvature
+m0(23) = InitialParameterSet.QEZ5;   % Camber dependence of trail-curvature asymmetry
+
+m0(24) = InitialParameterSet.QHZ1;   % Trail horizontal shift at nominal load
+m0(25) = InitialParameterSet.QHZ2;   % Variation of trail horizontal shift with load
+m0(26) = InitialParameterSet.QHZ3;   % Camber contribution to trail horizontal shift
+m0(27) = InitialParameterSet.QHZ4;   % Load dependence of the camber-induced shift
+
+m0(28) = InitialParameterSet.PPZ1;   % Pressure effect on pneumatic-trail magnitude
+m0(29) = InitialParameterSet.PPZ2;   % Pressure effect on camber-induced residual moment
+
+% Declare an anonymous cost function using lsqnonlin
+fun = @(M) costPureMz(M, LatTireData, InitialParameterSet);
+
+% Non-linear least squares fitting formula
+% lsqnonlin will try to minimize the output of the cost function
+M_OPTIM = lsqnonlin(fun, m0, [], [], options);
+
+% Replace the fitted parameters in the new parameter set
+OptimParameterSet.QBZ1  = M_OPTIM(1);
+OptimParameterSet.QBZ2  = M_OPTIM(2);
+OptimParameterSet.QBZ3  = M_OPTIM(3);
+OptimParameterSet.QBZ4  = M_OPTIM(4);
+OptimParameterSet.QBZ5  = M_OPTIM(5);
+OptimParameterSet.QBZ9  = M_OPTIM(6);
+OptimParameterSet.QBZ10 = M_OPTIM(7);
+OptimParameterSet.QCZ1  = M_OPTIM(8);
+OptimParameterSet.QDZ1  = M_OPTIM(9);
+OptimParameterSet.QDZ2  = M_OPTIM(10);
+OptimParameterSet.QDZ3  = M_OPTIM(11);
+OptimParameterSet.QDZ4  = M_OPTIM(12);
+OptimParameterSet.QDZ6  = M_OPTIM(13);
+OptimParameterSet.QDZ7  = M_OPTIM(14);
+OptimParameterSet.QDZ8  = M_OPTIM(15);
+OptimParameterSet.QDZ9  = M_OPTIM(16);
+OptimParameterSet.QDZ10 = M_OPTIM(17);
+OptimParameterSet.QDZ11 = M_OPTIM(18);
+OptimParameterSet.QEZ1  = M_OPTIM(19);
+OptimParameterSet.QEZ2  = M_OPTIM(20);
+OptimParameterSet.QEZ3  = M_OPTIM(21);
+OptimParameterSet.QEZ4  = M_OPTIM(22);
+OptimParameterSet.QEZ5  = M_OPTIM(23);
+OptimParameterSet.QHZ1  = M_OPTIM(24);
+OptimParameterSet.QHZ2  = M_OPTIM(25);
+OptimParameterSet.QHZ3  = M_OPTIM(26);
+OptimParameterSet.QHZ4  = M_OPTIM(27);
+OptimParameterSet.PPZ1  = M_OPTIM(28);
+OptimParameterSet.PPZ2  = M_OPTIM(29);
+
+% === STAGE 4: COMBINED SLIP (FX/FY) ===
+
+% Create a vector of initial combined slip parameters for fitting
+c0 = zeros(1, 22);
+
+c0(1)  = InitialParameterSet.RBX1;  % Slope factor for longitudinal-force reduction
+c0(2)  = InitialParameterSet.RBX2;  % Slip-ratio dependence of the slope factor
+c0(3)  = InitialParameterSet.RBX3;  % Camber dependence of the slope factor
+
+c0(4)  = InitialParameterSet.RCX1;  % Shape factor for longitudinal-force reduction
+
+c0(5)  = InitialParameterSet.REX1;  % Curvature factor for longitudinal-force reduction
+c0(6)  = InitialParameterSet.REX2;  % Load dependence of the curvature factor
+
+c0(7)  = InitialParameterSet.RHX1;  % Slip-angle shift for longitudinal-force reduction
+
+c0(8)  = InitialParameterSet.RBY1;  % Slope factor for lateral-force reduction
+c0(9)  = InitialParameterSet.RBY2;  % Slip-angle dependence of the slope factor
+c0(10) = InitialParameterSet.RBY3;  % Slip-angle offset within the slope-factor expression
+c0(11) = InitialParameterSet.RBY4;  % Camber dependence of the slope factor
+
+c0(12) = InitialParameterSet.RCY1;  % Shape factor for lateral-force reduction
+
+c0(13) = InitialParameterSet.REY1;  % Curvature factor for lateral-force reduction
+c0(14) = InitialParameterSet.REY2;  % Load dependence of the curvature factor
+
+c0(15) = InitialParameterSet.RHY1;  % Slip-ratio shift at nominal load
+c0(16) = InitialParameterSet.RHY2;  % Load dependence of the slip-ratio shift
+
+c0(17) = InitialParameterSet.RVY1;  % Magnitude factor for slip-induced lateral-force shift
+c0(18) = InitialParameterSet.RVY2;  % Load dependence of the force-shift magnitude
+c0(19) = InitialParameterSet.RVY3;  % Camber dependence of the force-shift magnitude
+c0(20) = InitialParameterSet.RVY4;  % Slip-angle dependence of the force-shift magnitude
+c0(21) = InitialParameterSet.RVY5;  % Shape factor for slip-ratio dependence of force shift
+c0(22) = InitialParameterSet.RVY6;  % Slip-ratio scaling within the force-shift expression
+
+% Declare an anonymous cost function using lsqnonlin
+fun = @(C) costCombinedFxFy(C, LongTireData, InitialParameterSet);
+
+% Non-linear least squares fitting formula
+% lsqnonlin will try to minimize the output of the cost function
+C_OPTIM = lsqnonlin(fun, c0, [], [], options);
+
+% Replace the fitted parameters in the new parameter set
+OptimParameterSet.RBX1 = C_OPTIM(1);
+OptimParameterSet.RBX2 = C_OPTIM(2);
+OptimParameterSet.RBX3 = C_OPTIM(3);
+OptimParameterSet.RCX1 = C_OPTIM(4);
+OptimParameterSet.REX1 = C_OPTIM(5);
+OptimParameterSet.REX2 = C_OPTIM(6);
+OptimParameterSet.RHX1 = C_OPTIM(7);
+OptimParameterSet.RBY1 = C_OPTIM(8);
+OptimParameterSet.RBY2 = C_OPTIM(9);
+OptimParameterSet.RBY3 = C_OPTIM(10);
+OptimParameterSet.RBY4 = C_OPTIM(11);
+OptimParameterSet.RCY1 = C_OPTIM(12);
+OptimParameterSet.REY1 = C_OPTIM(13);
+OptimParameterSet.REY2 = C_OPTIM(14);
+OptimParameterSet.RHY1 = C_OPTIM(15);
+OptimParameterSet.RHY2 = C_OPTIM(16);
+OptimParameterSet.RVY1 = C_OPTIM(17);
+OptimParameterSet.RVY2 = C_OPTIM(18);
+OptimParameterSet.RVY3 = C_OPTIM(19);
+OptimParameterSet.RVY4 = C_OPTIM(20);
+OptimParameterSet.RVY5 = C_OPTIM(21);
+OptimParameterSet.RVY6 = C_OPTIM(22);
+
+% === STAGE 5: COMBINED SLIP (MZ) ===
+
+% Create a vector of initial combined slip parameters for fitting
+q0 = zeros(1, 4);
+
+q0(1) = InitialParameterSet.SSZ1;
+q0(2) = InitialParameterSet.SSZ2;
+q0(3) = InitialParameterSet.SSZ3;
+q0(4) = InitialParameterSet.SSZ4;
+
+% Declare an anonymous cost function using lsqnonlin
+fun = @(Q) costCombinedMz(Q, LongTireData, InitialParameterSet);
+
+% Non-linear least squares fitting formula
+% lsqnonlin will try to minimize the output of the cost function
+Q_OPTIM = lsqnonlin(fun, q0, [], [], options);
+
+% Replace the fitted parameters in the new parameter set
+OptimParameterSet.SSZ1 = Q_OPTIM(1);
+OptimParameterSet.SSZ2 = Q_OPTIM(2);
+OptimParameterSet.SSZ3 = Q_OPTIM(3);
+OptimParameterSet.SSZ4 = Q_OPTIM(4);
 
 % === COST FUNCTIONS ===
 
