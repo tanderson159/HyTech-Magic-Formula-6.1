@@ -18,60 +18,6 @@ LongTireData = load(longDataFile);
 oldParameterSet = mfeval.readTIR(oldTirFile);
 newParameterSet = mfeval.readTIR(newTirFile);
 
-% % === SWEEP ISOLATION ===
-
-% % --- Pure Lateral Slip ---
-% % NOTE: This block might not be necessary
-
-% % Extract parameters from raw tire data
-% % Correct some units to conform to ISO-W convention
-% t = LatTireData.ET; % sec
-% fy = LatTireData.FY; % N
-% fz = -LatTireData.FZ; % N (pos axis upward)
-% sl = LatTireData.SL; % unitless
-% sa = deg2rad(LatTireData.SA); % rad
-% ia = deg2rad(LatTireData.IA); % rad
-% phit = zeros(size(sa)); % 1/m
-% v = LatTireData.V ./ 3.6; % m/s
-% p = LatTireData.P .* 1000; % Pa
-% n = LatTireData.N .* 2 .* pi ./ 60; % rad/s
-
-% % Determine the differences in time between each sweep
-% timeDiffs = diff(t(:));
-
-% % Define a threshold for the time in between each sweep
-% timeThreshold = 20;
-
-% % Determine the start and end indexes
-% gapIdx = find(timeDiffs >= timeThreshold);
-% startIdx = [1; gapIdx + 1];
-% endIdx = [gapIdx; height(LatTireData)];
-
-% % Use start and end indexes to separate each sweep
-% tSweeps = cell(numel(startIdx), 1);
-% fySweeps = cell(numel(startIdx), 1);
-% fzSweeps = cell(numel(startIdx), 1);
-% slSweeps = cell(numel(startIdx), 1);
-% saSweeps = cell(numel(startIdx), 1);
-% iaSweeps = cell(numel(startIdx), 1);
-% phitSweeps = cell(numel(startIdx), 1);
-% vSweeps = cell(numel(startIdx), 1);
-% pSweeps = cell(numel(startIdx), 1);
-% nSweeps = cell(numel(startIdx), 1);
-
-% for i = 1:numel(startIdx)
-%     tSweeps{i} = t(startIdx(i):endIdx(i), :);
-%     fySweeps{i} = fy(startIdx(i):endIdx(i), :);
-%     fzSweeps{i} = fz(startIdx(i):endIdx(i), :);
-%     slSweeps{i} = sl(startIdx(i):endIdx(i), :);
-%     saSweeps{i} = sa(startIdx(i):endIdx(i), :);
-%     iaSweeps{i} = ia(startIdx(i):endIdx(i), :);
-%     phitSweeps{i} = phit(startIdx(i):endIdx(i), :);
-%     vSweeps{i} = v(startIdx(i):endIdx(i), :);
-%     pSweeps{i} = p(startIdx(i):endIdx(i), :);
-%     nSweeps{i} = n(startIdx(i):endIdx(i), :);
-% end
-
 % === DATA CLEANING ===
 
 % --- Pure Longitudinal and Combined Slip ---
@@ -101,12 +47,13 @@ for i = 5:length(fieldNames)
     CombTireData.(field) = CombTireData.(field)(combIdx);
 end
 
-% === PLOT RESULTS ===
+% === SWEEP ISOLATION ===
 
 % --- Pure Lateral Slip ---
 
 % Extract parameters from raw tire data
 % Correct some units to conform to ISO-W convention
+t = LatTireData.ET; % sec
 fy = LatTireData.FY; % N
 fz = -LatTireData.FZ; % N (pos axis upward)
 sl = LatTireData.SL; % unitless
@@ -117,29 +64,47 @@ v = LatTireData.V ./ 3.6; % m/s
 p = LatTireData.P .* 1000; % Pa
 n = LatTireData.N .* 2 .* pi ./ 60; % rad/s
 
-% Create the inputs for MFeval
-MFinput = [fz sl sa ia phit v p n];
+% Determine the differences in time between each sweep
+timeDiffs = diff(t(:));
 
-% Call MFeval with both sets of parameters
-MFout1 = mfeval(oldParameterSet, MFinput1, 211);
-MFout2 = mfeval(newParameterSet, MFinput1, 211);
+% Define a threshold for the time in between each sweep
+timeThreshold = 20;
 
-% Plot raw data vs. fitted models
-figure;
-hold on;
-plot(sa, fy, 'o');
-plot(MFout1(:, 8), MFout1(:, 2), '-', 'linewidth', 2);
-plot(MFout2(:, 8), MFout2(:, 2), '-', 'linewidth', 2);
-grid on;
-xlabel('Slip Angle (rad)');
-ylabel('Lateral Force (N)');
-title('Pure Lateral Slip Fitting');
-legend('Raw Data', 'Old Model', 'New Model');
+% Determine the start and end indexes
+gapIdx = find(timeDiffs >= timeThreshold);
+startIdx = [1; gapIdx + 1];
+endIdx = [gapIdx; height(LatTireData)];
+
+% Use start and end indexes to separate each sweep
+lat_tSweeps = cell(numel(startIdx), 1);
+lat_fySweeps = cell(numel(startIdx), 1);
+lat_fzSweeps = cell(numel(startIdx), 1);
+lat_slSweeps = cell(numel(startIdx), 1);
+lat_saSweeps = cell(numel(startIdx), 1);
+lat_iaSweeps = cell(numel(startIdx), 1);
+lat_phitSweeps = cell(numel(startIdx), 1);
+lat_vSweeps = cell(numel(startIdx), 1);
+lat_pSweeps = cell(numel(startIdx), 1);
+lat_nSweeps = cell(numel(startIdx), 1);
+
+for i = 1:numel(startIdx)
+    lat_tSweeps{i} = t(startIdx(i):endIdx(i), :);
+    lat_fySweeps{i} = fy(startIdx(i):endIdx(i), :);
+    lat_fzSweeps{i} = fz(startIdx(i):endIdx(i), :);
+    lat_slSweeps{i} = sl(startIdx(i):endIdx(i), :);
+    lat_saSweeps{i} = sa(startIdx(i):endIdx(i), :);
+    lat_iaSweeps{i} = ia(startIdx(i):endIdx(i), :);
+    lat_phitSweeps{i} = phit(startIdx(i):endIdx(i), :);
+    lat_vSweeps{i} = v(startIdx(i):endIdx(i), :);
+    lat_pSweeps{i} = p(startIdx(i):endIdx(i), :);
+    lat_nSweeps{i} = n(startIdx(i):endIdx(i), :);
+end
 
 % --- Pure Longitudinal Slip ---
 
 % Extract parameters from raw tire data
 % Correct some units to conform to ISO-W convention
+t = LongTireData.ET; % sec
 fx = LongTireData.FX; % N
 fz = -LongTireData.FZ; % N (pos axis upward)
 sl = LongTireData.SL; % unitless
@@ -150,29 +115,47 @@ v = LongTireData.V ./ 3.6; % m/s
 p = LongTireData.P .* 1000; % Pa
 n = LongTireData.N .* 2 .* pi ./ 60; % rad/s
 
-% Create the inputs for MFeval
-MFinput1 = [fz sl sa ia phit v p n];
+% Determine the differences in time between each sweep
+timeDiffs = diff(t(:));
 
-% Call MFeval with both sets of parameters
-MFout1 = mfeval(oldParameterSet, MFinput1, 211);
-MFout2 = mfeval(newParameterSet, MFinput1, 211);
+% Define a threshold for the time in between each sweep
+timeThreshold = 5;
 
-% Plot raw data vs. fitted models
-figure;
-hold on;
-plot(sl, fx, 'o');
-plot(MFout1(:, 7), MFout1(:, 1), '-', 'linewidth', 2);
-plot(MFout2(:, 7), MFout2(:, 1), '-', 'linewidth', 2);
-grid on;
-xlabel('Slip Ratio');
-ylabel('Longitudinal Force (N)');
-title('Pure Longitudinal Slip Fitting');
-legend('Raw Data', 'Old Model', 'New Model');
+% Determine the start and end indexes
+gapIdx = find(timeDiffs >= timeThreshold);
+startIdx = [1; gapIdx + 1];
+endIdx = [gapIdx; height(LongTireData)];
+
+% Use start and end indexes to separate each sweep
+long_tSweeps = cell(numel(startIdx), 1);
+long_fxSweeps = cell(numel(startIdx), 1);
+long_fzSweeps = cell(numel(startIdx), 1);
+long_slSweeps = cell(numel(startIdx), 1);
+long_saSweeps = cell(numel(startIdx), 1);
+long_iaSweeps = cell(numel(startIdx), 1);
+long_phitSweeps = cell(numel(startIdx), 1);
+long_vSweeps = cell(numel(startIdx), 1);
+long_pSweeps = cell(numel(startIdx), 1);
+long_nSweeps = cell(numel(startIdx), 1);
+
+for i = 1:numel(startIdx)
+    long_tSweeps{i} = t(startIdx(i):endIdx(i), :);
+    long_fxSweeps{i} = fx(startIdx(i):endIdx(i), :);
+    long_fzSweeps{i} = fz(startIdx(i):endIdx(i), :);
+    long_slSweeps{i} = sl(startIdx(i):endIdx(i), :);
+    long_saSweeps{i} = sa(startIdx(i):endIdx(i), :);
+    long_iaSweeps{i} = ia(startIdx(i):endIdx(i), :);
+    long_phitSweeps{i} = phit(startIdx(i):endIdx(i), :);
+    long_vSweeps{i} = v(startIdx(i):endIdx(i), :);
+    long_pSweeps{i} = p(startIdx(i):endIdx(i), :);
+    long_nSweeps{i} = n(startIdx(i):endIdx(i), :);
+end
 
 % --- Combined Slip ---
 
 % Extract parameters from raw tire data
 % Correct some units to conform to ISO-W convention
+t = CombTireData.ET; % sec
 fx = CombTireData.FX; % N
 fy = CombTireData.FY; % N
 fz = -CombTireData.FZ; % N (pos axis upward)
@@ -184,17 +167,113 @@ v = CombTireData.V ./ 3.6; % m/s
 p = CombTireData.P .* 1000; % Pa
 n = CombTireData.N .* 2 .* pi ./ 60; % rad/s
 
+% Determine the differences in time between each sweep
+timeDiffs = diff(t(:));
+
+% Define a threshold for the time in between each sweep
+timeThreshold = 5;
+
+% Determine the start and end indexes
+gapIdx = find(timeDiffs >= timeThreshold);
+startIdx = [1; gapIdx + 1];
+endIdx = [gapIdx; height(CombTireData)];
+
+% Use start and end indexes to separate each sweep
+comb_tSweeps = cell(numel(startIdx), 1);
+comb_fxSweeps = cell(numel(startIdx), 1);
+comb_fySweeps = cell(numel(startIdx), 1);
+comb_fzSweeps = cell(numel(startIdx), 1);
+comb_slSweeps = cell(numel(startIdx), 1);
+comb_saSweeps = cell(numel(startIdx), 1);
+comb_iaSweeps = cell(numel(startIdx), 1);
+comb_phitSweeps = cell(numel(startIdx), 1);
+comb_vSweeps = cell(numel(startIdx), 1);
+comb_pSweeps = cell(numel(startIdx), 1);
+comb_nSweeps = cell(numel(startIdx), 1);
+
+for i = 1:numel(startIdx)
+    comb_tSweeps{i} = t(startIdx(i):endIdx(i), :);
+    comb_fxSweeps{i} = fx(startIdx(i):endIdx(i), :);
+    comb_fySweeps{i} = fy(startIdx(i):endIdx(i), :);
+    comb_fzSweeps{i} = fz(startIdx(i):endIdx(i), :);
+    comb_slSweeps{i} = sl(startIdx(i):endIdx(i), :);
+    comb_saSweeps{i} = sa(startIdx(i):endIdx(i), :);
+    comb_iaSweeps{i} = ia(startIdx(i):endIdx(i), :);
+    comb_phitSweeps{i} = phit(startIdx(i):endIdx(i), :);
+    comb_vSweeps{i} = v(startIdx(i):endIdx(i), :);
+    comb_pSweeps{i} = p(startIdx(i):endIdx(i), :);
+    comb_nSweeps{i} = n(startIdx(i):endIdx(i), :);
+end
+
+% === PLOT RESULTS ===
+
+% --- Pure Lateral Slip ---
+
+% Select a sweep to be fitted to
+sweepID = 41;
+
 % Create the inputs for MFeval
-MFinput1 = [fz sl sa ia phit v p n];
+MFinput = [lat_fzSweeps{sweepID} lat_slSweeps{sweepID} lat_saSweeps{sweepID} lat_iaSweeps{sweepID} ...
+            lat_phitSweeps{sweepID} lat_vSweeps{sweepID} lat_pSweeps{sweepID} lat_nSweeps{sweepID}];
 
 % Call MFeval with both sets of parameters
-MFout1 = mfeval(oldParameterSet, MFinput1, 211);
-MFout2 = mfeval(newParameterSet, MFinput1, 211);
+MFout1 = mfeval(oldParameterSet, MFinput, 211);
+MFout2 = mfeval(newParameterSet, MFinput, 211);
 
 % Plot raw data vs. fitted models
 figure;
 hold on;
-plot(fx, fy, 'o');
+plot(lat_saSweeps{sweepID}, lat_fySweeps{sweepID}, 'o');
+plot(MFout1(:, 8), MFout1(:, 2), '-', 'linewidth', 2);
+plot(MFout2(:, 8), MFout2(:, 2), '-', 'linewidth', 2);
+grid on;
+xlabel('Slip Angle (rad)');
+ylabel('Lateral Force (N)');
+title('Pure Lateral Slip Fitting');
+legend('Raw Data', 'Old Model', 'New Model');
+
+% --- Pure Longitudinal Slip ---
+
+% Select a sweep to be fitted to
+sweepID = 14;
+
+% Create the inputs for MFeval
+MFinput = [long_fzSweeps{sweepID} long_slSweeps{sweepID} long_saSweeps{sweepID} long_iaSweeps{sweepID} ...
+            long_phitSweeps{sweepID} long_vSweeps{sweepID} long_pSweeps{sweepID} long_nSweeps{sweepID}];
+
+% Call MFeval with both sets of parameters
+MFout1 = mfeval(oldParameterSet, MFinput, 211);
+MFout2 = mfeval(newParameterSet, MFinput, 211);
+
+% Plot raw data vs. fitted models
+figure;
+hold on;
+plot(long_slSweeps{sweepID}, long_fxSweeps{sweepID}, 'o');
+plot(MFout1(:, 7), MFout1(:, 1), '-', 'linewidth', 2);
+plot(MFout2(:, 7), MFout2(:, 1), '-', 'linewidth', 2);
+grid on;
+xlabel('Slip Ratio');
+ylabel('Longitudinal Force (N)');
+title('Pure Longitudinal Slip Fitting');
+legend('Raw Data', 'Old Model', 'New Model');
+
+% --- Combined Slip ---
+
+% Select a sweep to be fitted to
+sweepID = 20;
+
+% Create the inputs for MFeval
+MFinput = [comb_fzSweeps{sweepID} comb_slSweeps{sweepID} comb_saSweeps{sweepID} comb_iaSweeps{sweepID} ...
+            comb_phitSweeps{sweepID} comb_vSweeps{sweepID} comb_pSweeps{sweepID} comb_nSweeps{sweepID}];
+
+% Call MFeval with both sets of parameters
+MFout1 = mfeval(oldParameterSet, MFinput, 211);
+MFout2 = mfeval(newParameterSet, MFinput, 211);
+
+% Plot raw data vs. fitted models
+figure;
+hold on;
+plot(comb_fxSweeps{sweepID}, comb_fySweeps{sweepID}, 'o');
 plot(MFout1(:, 1), MFout1(:, 2), '-', 'linewidth', 2);
 plot(MFout2(:, 1), MFout2(:, 2), '-', 'linewidth', 2);
 grid on;
