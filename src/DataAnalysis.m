@@ -2,7 +2,7 @@
 
 % Data file paths
 latDataFile = 'data/B1965run16.mat'; % Data for pure lateral slip
-longDataFile = 'data/B1654run36.mat'; % Data for pure longitudinal slip
+longDataFile = 'data/B1654run36.mat'; % Data for pure longitudinal and combined slip
 
 % Tire model: Hoosier 43075 16x7.5-10 LCO
 % Test type: Free-rolling (cornering)
@@ -104,7 +104,7 @@ linkaxes(ax, 'x');
 % 1) SA is NOT held constant during the warm up portion of the drive/brake test
 % 2) Otherwise, SA is held constant
 
-% --- Pure Longitudinal Slip ---
+% --- Pure Longitudinal and Combined Slip ---
 
 % Extract the relevant parameters for graphing
 % Correct some units to conform to ISO-W convention

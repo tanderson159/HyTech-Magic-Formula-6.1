@@ -2,7 +2,7 @@
 
 % Data file paths
 latDataFile = 'data/B1965run16.mat'; % Data for pure lateral slip
-longDataFile = 'data/B1654run36.mat'; % Data for pure longitudinal slip
+longDataFile = 'data/B1654run36.mat'; % Data for pure longitudinal and combined slip
 tirFile = 'data/HyTech_Hoosier_8in_LC0.tir'; % TIR file from MF52
 
 % Tire model: Hoosier 43075 16x7.5-10 LCO
@@ -16,103 +16,34 @@ LongTireData = load(longDataFile);
 % Load a TIR file as a starting point for the fitting
 InitialParameterSet = mfeval.readTIR(tirFile);
 
-% Set nominal parameters of the model based on reference data
-% InitialParameterSet.UNLOADED_RADIUS = 0.2032; % Unloaded tire radius
-% InitialParameterSet.FNOMIN = 650; % Nominal load
-% InitialParameterSet.LONGVL = 10; % Nominal reference speed
-% InitialParameterSet.NOMPRES = 70000; % Nominal inflation pressure
+% === DATA CLEANING ===
 
-% === SWEEP ISOLATION ===
+% --- Pure Longitudinal and Combined Slip ---
 
-% --- Pure Lateral Slip ---
+% Extract slip angle from raw tire data
+% Correct units to conform to ISO-W convention
+sa = deg2rad(LongTireData.SA); % rad
 
-% Extract parameters from raw tire data
-% Correct some units to conform to ISO-W convention
-t = LatTireData.ET; % sec
-fy = LatTireData.FY; % N
-fz = -LatTireData.FZ; % N (pos axis upward)
-sl = LatTireData.SL; % unitless
-sa = deg2rad(LatTireData.SA); % rad
-ia = deg2rad(LatTireData.IA); % rad
-phit = zeros(size(sa)); % 1/m
-v = LatTireData.V ./ 3.6; % m/s
-p = LatTireData.P .* 1000; % Pa
-n = LatTireData.N .* 2 .* pi ./ 60; % rad/s
+% Initialize a new structure for combined slip data
+CombTireData = LongTireData;
 
-% Determine the differences in time between each sweep
-timeDiffs = diff(t(:));
+% Define a threshold for the slip angle
+saThreshold = -deg2rad(1);
 
-% Define a threshold for the time in between each sweep
-timeThreshold = 20;
-
-% Determine the start and end indexes
-gapIdx = find(timeDiffs > timeThreshold);
-startIdx = [1; gapIdx + 1];
-endIdx = [gapIdx; height(LatTireData)];
-
-% Use start and end indexes to separate each sweep
-tSweeps = cell(numel(startIdx), 1);
-fySweeps = cell(numel(startIdx), 1);
-fzSweeps = cell(numel(startIdx), 1);
-slSweeps = cell(numel(startIdx), 1);
-saSweeps = cell(numel(startIdx), 1);
-iaSweeps = cell(numel(startIdx), 1);
-phitSweeps = cell(numel(startIdx), 1);
-vSweeps = cell(numel(startIdx), 1);
-pSweeps = cell(numel(startIdx), 1);
-nSweeps = cell(numel(startIdx), 1);
-
-for i = 1:numel(startIdx)
-    tSweeps{i} = t(startIdx(i):endIdx(i), :);
-    fySweeps{i} = fy(startIdx(i):endIdx(i), :);
-    fzSweeps{i} = fz(startIdx(i):endIdx(i), :);
-    slSweeps{i} = sl(startIdx(i):endIdx(i), :);
-    saSweeps{i} = sa(startIdx(i):endIdx(i), :);
-    iaSweeps{i} = ia(startIdx(i):endIdx(i), :);
-    phitSweeps{i} = phit(startIdx(i):endIdx(i), :);
-    vSweeps{i} = v(startIdx(i):endIdx(i), :);
-    pSweeps{i} = p(startIdx(i):endIdx(i), :);
-    nSweeps{i} = n(startIdx(i):endIdx(i), :);
+% Isolate ranges of run with ~0 SA for pure longitudinal slip
+longIdx = find(sa >= saThreshold);
+fieldNames = fieldnames(LongTireData);
+for i = 5:length(fieldNames)
+    field = fieldNames{i};
+    LongTireData.(field) = LongTireData.(field)(longIdx);
 end
 
-% --- Pure Longitudinal Slip ---
-% TODO: Fix sweep isolation logic for pure longitudinal slip
-
-% % Extract parameters from raw tire data
-% % Correct some units to conform to ISO-W convention
-% t = LongTireData.ET; % sec
-% fy = LongTireData.FY; % N
-% fz = -LongTireData.FZ; % N (pos axis upward)
-% sl = LongTireData.SL; % unitless
-% sa = deg2rad(LongTireData.SA); % rad
-% ia = deg2rad(LongTireData.IA); % rad
-% phit = zeros(size(sa)); % 1/m
-% v = LongTireData.V ./ 3.6; % m/s
-% p = LongTireData.P .* 1000; % Pa
-% n = LongTireData.N .* 2 .* pi ./ 60; % rad/s
-
-% % Determine the differences in time between each sweep
-% timeDiffs = diff(t(:));
-
-% % Define a threshold for the time in between each sweep
-% timeThreshold = 20;
-
-% % Determine the start and end indexes
-% gapIdx = find(timeDiffs > timeThreshold);
-% startIdx = [1; gapIdx + 1];
-% endIdx = [gapIdx; height(LatTireData)];
-
-% % Use start and end indexes to separate each sweep
-% tSweeps = cell(numel(startIdx), 1);
-% fySweeps = cell(numel(startIdx), 1);
-% fzSweeps = cell(numel(startIdx), 1);
-% slSweeps = cell(numel(startIdx), 1);
-% saSweeps = cell(numel(startIdx), 1);
-% iaSweeps = cell(numel(startIdx), 1);
-% phitSweeps = cell(numel(startIdx), 1);
-% vSweeps = cell(numel(startIdx), 1);
-% pSweeps = cell(numel(startIdx), 1);
-% nSweeps = cell(numel(startIdx), 1);
+% Isolate ranges of run with nonzero SA for combined slip
+combIdx = find(sa < saThreshold);
+for i = 5:length(fieldNames)
+    field = fieldNames{i};
+    CombTireData.(field) = CombTireData.(field)(combIdx);
+end
 
 % === STAGE 1: PURE LATERAL SLIP ===
 
@@ -156,10 +87,12 @@ y0(27) = InitialParameterSet.PPY5;   % Influence of inflation pressure on camber
 % Declare an anonymous cost function using lsqnonlin
 fun = @(Y) costPureFy(Y, LatTireData, InitialParameterSet);
 
-% Options for the fitting function (lsqnonlin)
-options.TolFun = 1e-08; % Function tolerance
-options.MaxFunEvals = 9999; % Maximum number of function calls
-options.Display = 'iter'; % Updates progress on command window
+% Options for the optimization solver (lsqnonlin)
+options = optimoptions('lsqnonlin', ...
+                        'FunctionTolerance', 1e-08, ... % Function tolerance
+                        'MaxIterations', 1000, ... % Maximum number of iterations
+                        'MaxFunctionEvaluations', 10000, ... % Maximum number of function calls
+                        'Display', 'iter'); % Updates progress on command window
 
 % Non-linear least squares fitting formula
 % lsqnonlin will try to minimize the output of the cost function
@@ -372,7 +305,7 @@ c0(21) = InitialParameterSet.RVY5;  % Shape factor for slip-ratio dependence of 
 c0(22) = InitialParameterSet.RVY6;  % Slip-ratio scaling within the force-shift expression
 
 % Declare an anonymous cost function using lsqnonlin
-fun = @(C) costCombinedFxFy(C, LongTireData, InitialParameterSet);
+fun = @(C) costCombinedFxFy(C, CombTireData, InitialParameterSet);
 
 % Non-linear least squares fitting formula
 % lsqnonlin will try to minimize the output of the cost function
@@ -413,7 +346,7 @@ q0(3) = InitialParameterSet.SSZ3;
 q0(4) = InitialParameterSet.SSZ4;
 
 % Declare an anonymous cost function using lsqnonlin
-fun = @(Q) costCombinedMz(Q, LongTireData, InitialParameterSet);
+fun = @(Q) costCombinedMz(Q, CombTireData, InitialParameterSet);
 
 % Non-linear least squares fitting formula
 % lsqnonlin will try to minimize the output of the cost function
@@ -424,6 +357,9 @@ OptimParameterSet.SSZ1 = Q_OPTIM(1);
 OptimParameterSet.SSZ2 = Q_OPTIM(2);
 OptimParameterSet.SSZ3 = Q_OPTIM(3);
 OptimParameterSet.SSZ4 = Q_OPTIM(4);
+
+% === TIR OUTPUT ===
+% TODO: Output the optimized parameters as a TIR file
 
 % === COST FUNCTIONS ===
 
