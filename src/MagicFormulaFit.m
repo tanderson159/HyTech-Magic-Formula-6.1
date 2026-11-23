@@ -88,9 +88,6 @@ y0(25) = InitialParameterSet.PPY3;   % Linear influence of inflation pressure on
 y0(26) = InitialParameterSet.PPY4;   % Quadratic influence of inflation pressure on lateral peak friction
 y0(27) = InitialParameterSet.PPY5;   % Influence of inflation pressure on camber stiffness
 
-% Declare an anonymous cost function using lsqnonlin
-fun = @(Y) costPureFy(Y, LatTireData, InitialParameterSet);
-
 % Options for the optimization solver (lsqnonlin)
 options = optimoptions('lsqnonlin', ...
                         'FunctionTolerance', 1e-08, ... % Function tolerance
@@ -98,10 +95,20 @@ options = optimoptions('lsqnonlin', ...
                         'MaxFunctionEvaluations', 10000, ... % Maximum number of function calls
                         'Display', 'final-detailed'); % Updates progress on command window
 
+% Define the active coefficients to be fitted during this stage
+active = [2 3 10 11 17 19 23 25];
+scale = max(abs(y0(active)), 0.1);
+
+% Declare an anonymous cost function using lsqnonlin
+disp('=== STAGE 1: PURE LATERAL SLIP ===');
+fun = @(z) costPureFy(expandCoefficients(z, y0, active, scale), ...
+                     LatTireData, InitialParameterSet);
+
 % Non-linear least squares fitting formula
 % lsqnonlin will try to minimize the output of the cost function
-disp('=== STAGE 1: PURE LATERAL SLIP ===');
-Y_OPTIM = lsqnonlin(fun, y0, [], [], options);
+z0 = zeros(size(active));
+zFit = lsqnonlin(fun, z0, [], [], options);
+Y_OPTIM = expandCoefficients(zFit, y0, active, scale);
 
 % Create a copy of the initial parameters
 OptimParameterSet = InitialParameterSet;
@@ -243,13 +250,20 @@ m0(27) = OptimParameterSet.QHZ4;   % Load dependence of the camber-induced shift
 m0(28) = OptimParameterSet.PPZ1;   % Pressure effect on pneumatic-trail magnitude
 m0(29) = OptimParameterSet.PPZ2;   % Pressure effect on camber-induced residual moment
 
+% Define the active coefficients to be fitted during this stage
+active = [1 2 8 9 10 13 15 24 28];
+scale = max(abs(m0(active)), 0.1);
+
 % Declare an anonymous cost function using lsqnonlin
 disp('=== STAGE 3: ALIGNING MOMENT ===');
-fun = @(M) costPureMz(M, LatTireData, OptimParameterSet);
+fun = @(z) costPureMz(expandCoefficients(z, m0, active, scale), ...
+                     LatTireData, OptimParameterSet);
 
 % Non-linear least squares fitting formula
 % lsqnonlin will try to minimize the output of the cost function
-M_OPTIM = lsqnonlin(fun, m0, [], [], options);
+z0 = zeros(size(active));
+zFit = lsqnonlin(fun, z0, [], [], options);
+M_OPTIM = expandCoefficients(zFit, m0, active, scale);
 
 % Replace the fitted parameters in the new parameter set
 OptimParameterSet.QBZ1  = M_OPTIM(1);
@@ -318,13 +332,20 @@ c0(20) = OptimParameterSet.RVY4;  % Slip-angle dependence of the force-shift mag
 c0(21) = OptimParameterSet.RVY5;  % Shape factor for slip-ratio dependence of force shift
 c0(22) = OptimParameterSet.RVY6;  % Slip-ratio scaling within the force-shift expression
 
+% Define the active coefficients to be fitted during this stage
+active = [1 2 8 9 15 17 18 19];
+scale = max(abs(c0(active)), 0.1);
+
 % Declare an anonymous cost function using lsqnonlin
 disp('=== STAGE 4: COMBINED SLIP (FX/FY) ===');
-fun = @(C) costCombinedFxFy(C, CombTireData, OptimParameterSet);
+fun = @(z) costCombinedFxFy(expandCoefficients(z, c0, active, scale), ...
+                             CombTireData, OptimParameterSet);
 
 % Non-linear least squares fitting formula
 % lsqnonlin will try to minimize the output of the cost function
-C_OPTIM = lsqnonlin(fun, c0, [], [], options);
+z0 = zeros(size(active));
+zFit = lsqnonlin(fun, z0, [], [], options);
+C_OPTIM = expandCoefficients(zFit, c0, active, scale);
 
 % Replace the fitted parameters in the new parameter set
 OptimParameterSet.RBX1 = C_OPTIM(1);
