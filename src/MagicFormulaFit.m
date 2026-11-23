@@ -390,19 +390,18 @@ function [error] = costPureFy(Y, Data, ParameterSet)
 
     % Extract the Magic Formula inputs
     % Correct some units to conform to ISO-W convention
-    fy = Data.FY; % N
+    fy = -Data.FY; % N
     fz = -Data.FZ; % N (pos axis upward)
-    sl = Data.SL; % unitless
+    sl = zeros(size(fy)); % unitless
     sa = -deg2rad(Data.SA); % rad
     ia = deg2rad(Data.IA); % rad
     phit = zeros(size(sa)); % 1/m
     v = Data.V ./ 3.6; % m/s
     p = Data.P .* 1000; % Pa
-    n = Data.N .* 2 .* pi ./ 60; % rad/s
 
     % Create the inputs for MFeval
     % NOTE: Turn slip is neglected
-    INPUTS = [fz sl sa ia phit v p n];
+    INPUTS = [fz sl sa ia phit v p];
 
     % Select a use mode for MFeval
     % +1 -> Combined force/moment calculation
@@ -464,7 +463,7 @@ function [error] = costPureFx(X, Data, ParameterSet)
     fx = Data.FX; % N
     fz = -Data.FZ; % N (pos axis upward)
     sl = Data.SL; % unitless
-    sa = -deg2rad(Data.SA); % rad
+    sa = zeros(size(sl)); % rad
     ia = deg2rad(Data.IA); % rad
     phit = zeros(size(sa)); % 1/m
     v = Data.V ./ 3.6; % m/s
@@ -524,19 +523,18 @@ function [error] = costPureMz(M, Data, ParameterSet)
 
     % Extract the Magic Formula inputs
     % Correct some units to conform to ISO-W convention
-    mz = Data.MZ; % N-m
+    mz = -Data.MZ; % N-m
     fz = -Data.FZ; % N (pos axis upward)
-    sl = Data.SL; % unitless
+    sl = zeros(size(mz)); % unitless
     sa = -deg2rad(Data.SA); % rad
     ia = deg2rad(Data.IA); % rad
     phit = zeros(size(sa)); % 1/m
     v = Data.V ./ 3.6; % m/s
     p = Data.P .* 1000; % Pa
-    n = Data.N .* 2 .* pi ./ 60; % rad/s
 
     % Create the inputs for MFeval
     % NOTE: Turn slip is neglected
-    INPUTS = [fz sl sa ia phit v p n];
+    INPUTS = [fz sl sa ia phit v p];
 
     % Select a use mode for MFeval
     % +1 -> Combined force/moment calculation
@@ -598,7 +596,7 @@ function [error] = costCombinedFxFy(C, Data, ParameterSet)
     % Extract the Magic Formula inputs
     % Correct some units to conform to ISO-W convention
     fx = Data.FX; % N
-    fy = Data.FY; % N
+    fy = -Data.FY; % N
     fz = -Data.FZ; % N (pos axis upward)
     sl = Data.SL; % unitless
     sa = -deg2rad(Data.SA); % rad
@@ -666,7 +664,7 @@ function [error] = costCombinedMz(Q, Data, ParameterSet)
 
     % Extract the Magic Formula inputs
     % Correct some units to conform to ISO-W convention
-    mz = Data.MZ; % N-m
+    mz = -Data.MZ; % N-m
     fz = -Data.FZ; % N (pos axis upward)
     sl = Data.SL; % unitless
     sa = -deg2rad(Data.SA); % rad
