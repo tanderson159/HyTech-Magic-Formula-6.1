@@ -16,7 +16,11 @@ LongTireData = load(longDataFile);
 % Load a TIR file as a starting point for the fitting
 InitialParameterSet = mfeval.readTIR(tirFile);
 
-% === DATA CLEANING ===
+% Set nominal parameters of the model
+InitialParameterSet.NOMPRES = 55160; % ~8 psi
+InitialParameterSet.INFLPRES = InitialParameterSet.NOMPRES;
+
+% === DATA FILTERING ===
 
 % --- Pure Longitudinal and Combined Slip ---
 
@@ -162,13 +166,20 @@ x0(17) = OptimParameterSet.PPX2;  % Quadratic pressure effect on longitudinal sl
 x0(18) = OptimParameterSet.PPX3;  % Linear pressure effect on longitudinal friction
 x0(19) = OptimParameterSet.PPX4;  % Quadratic pressure effect on longitudinal friction
 
+% Define the active coefficients to be fitted during this stage
+active = [1 2 3 5 9 12 14 16 18];
+scale = max(abs(x0(active)), 0.1);
+
 % Declare an anonymous cost function using lsqnonlin
 disp('=== STAGE 2: PURE LONGITUDINAL SLIP ===');
-fun = @(X) costPureFx(X, LongTireData, OptimParameterSet);
+fun = @(z) costPureFx(expandCoefficients(z, x0, active, scale), ...
+                     LongTireData, OptimParameterSet);
 
 % Non-linear least squares fitting formula
 % lsqnonlin will try to minimize the output of the cost function
-X_OPTIM = lsqnonlin(fun, x0, [], [], options);
+z0 = zeros(size(active));
+zFit = lsqnonlin(fun, z0, [], [], options);
+X_OPTIM = expandCoefficients(zFit, x0, active, scale);
 
 % Replace the fitted parameters in the new parameter set
 OptimParameterSet.PCX1 = X_OPTIM(1);
@@ -382,7 +393,7 @@ function [error] = costPureFy(Y, Data, ParameterSet)
     fy = Data.FY; % N
     fz = -Data.FZ; % N (pos axis upward)
     sl = Data.SL; % unitless
-    sa = deg2rad(Data.SA); % rad
+    sa = -deg2rad(Data.SA); % rad
     ia = deg2rad(Data.IA); % rad
     phit = zeros(size(sa)); % 1/m
     v = Data.V ./ 3.6; % m/s
@@ -453,7 +464,7 @@ function [error] = costPureFx(X, Data, ParameterSet)
     fx = Data.FX; % N
     fz = -Data.FZ; % N (pos axis upward)
     sl = Data.SL; % unitless
-    sa = deg2rad(Data.SA); % rad
+    sa = -deg2rad(Data.SA); % rad
     ia = deg2rad(Data.IA); % rad
     phit = zeros(size(sa)); % 1/m
     v = Data.V ./ 3.6; % m/s
@@ -516,7 +527,7 @@ function [error] = costPureMz(M, Data, ParameterSet)
     mz = Data.MZ; % N-m
     fz = -Data.FZ; % N (pos axis upward)
     sl = Data.SL; % unitless
-    sa = deg2rad(Data.SA); % rad
+    sa = -deg2rad(Data.SA); % rad
     ia = deg2rad(Data.IA); % rad
     phit = zeros(size(sa)); % 1/m
     v = Data.V ./ 3.6; % m/s
@@ -590,7 +601,7 @@ function [error] = costCombinedFxFy(C, Data, ParameterSet)
     fy = Data.FY; % N
     fz = -Data.FZ; % N (pos axis upward)
     sl = Data.SL; % unitless
-    sa = deg2rad(Data.SA); % rad
+    sa = -deg2rad(Data.SA); % rad
     ia = deg2rad(Data.IA); % rad
     phit = zeros(size(sa)); % 1/m
     v = Data.V ./ 3.6; % m/s
@@ -658,7 +669,7 @@ function [error] = costCombinedMz(Q, Data, ParameterSet)
     mz = Data.MZ; % N-m
     fz = -Data.FZ; % N (pos axis upward)
     sl = Data.SL; % unitless
-    sa = deg2rad(Data.SA); % rad
+    sa = -deg2rad(Data.SA); % rad
     ia = deg2rad(Data.IA); % rad
     phit = zeros(size(sa)); % 1/m
     v = Data.V ./ 3.6; % m/s
@@ -690,4 +701,11 @@ function [error] = costCombinedMz(Q, Data, ParameterSet)
 
     % Calculate prediction error against the data
     error = mz - mz_pred;
+end
+
+% === HELPER FUNCTIONS ===
+
+function full = expandCoefficients(z, seed, active, scale)
+    full = seed;
+    full(active) = seed(active) + scale .* z;
 end
