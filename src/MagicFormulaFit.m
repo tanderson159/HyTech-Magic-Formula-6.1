@@ -106,12 +106,13 @@ fun = @(z) costPureFy(expandCoefficients(z, y0, active, scale), ...
 % Non-linear least squares fitting formula
 % lsqnonlin will try to minimize the output of the cost function
 z0 = zeros(size(active));
-[zFit, ~, residual, exitflag, output] = lsqnonlin(fun, z0, [], [], options);
+rBefore = fun(z0);
+[zFit, ~, rAfter, exitflag, output] = lsqnonlin(fun, z0, [], [], options);
 Y_OPTIM = expandCoefficients(zFit, y0, active, scale);
 
 % Output the results of the fitting stage
-disp('=== STAGE 1: PURE LATERAL SLIP ===');
-fitOutput(residual, exitflag, output);
+fprintf('=== STAGE 1: PURE LATERAL SLIP ===\n');
+fitOutput(rBefore, rAfter, exitflag, output);
 
 % Create a copy of the initial parameters
 OptimParameterSet = InitialParameterSet;
@@ -187,12 +188,13 @@ fun = @(z) costPureFx(expandCoefficients(z, x0, active, scale), ...
 % Non-linear least squares fitting formula
 % lsqnonlin will try to minimize the output of the cost function
 z0 = zeros(size(active));
-[zFit, ~, residual, exitflag, output] = lsqnonlin(fun, z0, [], [], options);
+rBefore = fun(z0);
+[zFit, ~, rAfter, exitflag, output] = lsqnonlin(fun, z0, [], [], options);
 X_OPTIM = expandCoefficients(zFit, x0, active, scale);
 
 % Output the results of the fitting stage
-disp('=== STAGE 2: PURE LONGITUDINAL SLIP ===');
-fitOutput(residual, exitflag, output);
+fprintf('=== STAGE 2: PURE LONGITUDINAL SLIP ===\n');
+fitOutput(rBefore, rAfter, exitflag, output);
 
 % Replace the fitted parameters in the new parameter set
 OptimParameterSet.PCX1 = X_OPTIM(1);
@@ -267,12 +269,13 @@ fun = @(z) costPureMz(expandCoefficients(z, m0, active, scale), ...
 % Non-linear least squares fitting formula
 % lsqnonlin will try to minimize the output of the cost function
 z0 = zeros(size(active));
-[zFit, ~, residual, exitflag, output] = lsqnonlin(fun, z0, [], [], options);
+rBefore = fun(z0);
+[zFit, ~, rAfter, exitflag, output] = lsqnonlin(fun, z0, [], [], options);
 M_OPTIM = expandCoefficients(zFit, m0, active, scale);
 
 % Output the results of the fitting stage
-disp('=== STAGE 3: ALIGNING MOMENT ===');
-fitOutput(residual, exitflag, output);
+fprintf('=== STAGE 3: ALIGNING MOMENT ===\n');
+fitOutput(rBefore, rAfter, exitflag, output);
 
 % Replace the fitted parameters in the new parameter set
 OptimParameterSet.QBZ1  = M_OPTIM(1);
@@ -352,12 +355,13 @@ fun = @(z) costCombinedFxFy(expandCoefficients(z, c0, active, scale), ...
 % Non-linear least squares fitting formula
 % lsqnonlin will try to minimize the output of the cost function
 z0 = zeros(size(active));
-[zFit, ~, residual, exitflag, output] = lsqnonlin(fun, z0, [], [], options);
+rBefore = fun(z0);
+[zFit, ~, rAfter, exitflag, output] = lsqnonlin(fun, z0, [], [], options);
 C_OPTIM = expandCoefficients(zFit, c0, active, scale);
 
 % Output the results of the fitting stage
-disp('=== STAGE 4: COMBINED SLIP (FX/FY) ===');
-fitOutput(residual, exitflag, output);
+fprintf('=== STAGE 4: COMBINED SLIP (FX/FY) ===\n');
+fitOutput(rBefore, rAfter, exitflag, output);
 
 % Replace the fitted parameters in the new parameter set
 OptimParameterSet.RBX1 = C_OPTIM(1);
@@ -398,11 +402,12 @@ fun = @(Q) costCombinedMz(Q, CombTireData, OptimParameterSet);
 
 % Non-linear least squares fitting formula
 % lsqnonlin will try to minimize the output of the cost function
-[Q_OPTIM, ~, residual, exitflag, output] = lsqnonlin(fun, q0, [], [], options);
+rBefore = fun(q0);
+[Q_OPTIM, ~, rAfter, exitflag, output] = lsqnonlin(fun, q0, [], [], options);
 
 % Output the results of the fitting stage
-disp('=== STAGE 5: COMBINED SLIP (MZ) ===');
-fitOutput(residual, exitflag, output);
+fprintf('=== STAGE 5: COMBINED SLIP (MZ) ===\n');
+fitOutput(rBefore, rAfter, exitflag, output);
 
 % Replace the fitted parameters in the new parameter set
 OptimParameterSet.SSZ1 = Q_OPTIM(1);
@@ -411,7 +416,13 @@ OptimParameterSet.SSZ3 = Q_OPTIM(3);
 OptimParameterSet.SSZ4 = Q_OPTIM(4);
 
 % === TIR OUTPUT ===
-% TODO: Output the optimized parameters as a TIR file
+
+% Data file paths
+templateFile = 'data/MF61_template.tir';
+outputFile = 'models/HyTech_Hoosier_MF61_TEST.tir';
+
+% Write fitted parameters to a new TIR file
+writeFittedTIR(templateFile, outputFile, OptimParameterSet);
 
 % === COST FUNCTIONS ===
 
@@ -744,10 +755,40 @@ function full = expandCoefficients(z, seed, active, scale)
     full(active) = seed(active) + scale .* z;
 end
 
-function fitOutput(residual, exitflag, output)
-    disp(['Exit flag: ' num2str(exitflag)]);
-    disp(output.message);
-    disp(['First-order optimality: ' num2str(output.firstorderopt)]);
-    rsme = sqrt(mean(residual .^ 2));
-    disp(['RSME: ' num2str(rsme) newline]);
+function fitOutput(rBefore, rAfter, exitflag, output)
+    fprintf('Exit flag: %d\n', exitflag);
+    fprintf('%s\n', output.message);
+    fprintf('First-order optimality: %.2f\n', output.firstorderopt);
+    rmseBefore = sqrt(mean(rBefore .^ 2));
+    rmseAfter = sqrt(mean(rAfter .^ 2));
+    fprintf('RMSE: %.2f -> %.2f\n\n', rmseBefore, rmseAfter);
+end
+
+function writeFittedTIR(templateFile, outputFile, ParameterSet)
+    lines = readlines(templateFile);
+
+    pattern = ['^(\s*([A-Za-z]\w*)\s*=\s*)' ...
+            '([+-]?(?:\d+\.?\d*|\.\d+)(?:[eEdD][+-]?\d+)?)' ...
+            '(?=\s*(?:\$|$))'];
+
+    for i = 1:numel(lines)
+        line = char(lines(i));
+        
+        [~, last, tokens] = regexp(line, pattern, ...
+                                'start', 'end', 'tokens', 'once');
+        if isempty(tokens)
+            continue
+        end
+        
+        name = strtrim(extractBefore(tokens{1}, '='));
+        if isfield(ParameterSet, name)
+            value = ParameterSet.(name);
+            if isnumeric(value) && isscalar(value)
+                lines(i) = string([tokens{1}, sprintf('%.17g', value), ...
+                                line((last + 1):end)]);
+            end
+        end
+    end
+
+    writelines(lines, outputFile);
 end
