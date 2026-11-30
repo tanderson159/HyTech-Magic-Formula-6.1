@@ -1,10 +1,16 @@
 % === DATA LOADING ===
 
 % Data file paths
-latDataFile = 'data/B1965run16.mat'; % Data for pure lateral slip
-longDataFile = 'data/B1654run36.mat'; % Data for pure longitudinal and combined slip
-oldTirFile = 'models/HyTech_Hoosier_LC0_8in_8psi_MF52.tir'; % TIR file from MF52
-newTirFile = 'models/HyTech_Hoosier_LC0_8in_8psi_MF61.tir'; % TIR file from MF61
+srcDir = fileparts(mfilename('fullpath'));
+projectDir = fileparts(srcDir);
+
+dataDir = fullfile(projectDir, 'data');
+modelsDir = fullfile(projectDir, 'models');
+
+latDataFile = fullfile(dataDir, 'B1965run16.mat'); % Data for pure lateral slip
+longDataFile = fullfile(dataDir, 'B1654run36.mat'); % Data for pure longitudinal and combined slip
+oldTirFile = fullfile(dataDir, 'HyTech_Hoosier_LC0_8in_8psi_MF52.tir'); % TIR file from MF52
+newTirFile = fullfile(modelsDir, 'HyTech_Hoosier_LC0_8in_8psi_MF61.tir'); % TIR file from MF61
 
 % Tire model: Hoosier 43075 16x7.5-10 LCO
 % Test type: Free-rolling (cornering)
@@ -18,7 +24,7 @@ LongTireData = load(longDataFile);
 oldParameterSet = mfeval.readTIR(oldTirFile);
 newParameterSet = mfeval.readTIR(newTirFile);
 
-% === DATA CLEANING ===
+% === DATA FILTERING ===
 
 % --- Pure Longitudinal and Combined Slip ---
 
