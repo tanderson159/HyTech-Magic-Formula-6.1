@@ -213,6 +213,9 @@ end
 
 % === PLOT RESULTS ===
 
+NUM_POINTS = 300; % Number of points used for each plot
+USE_MODE = 211; % Use mode for mfeval
+
 % --- Pure Lateral Slip ---
 
 % Select a sweep to be fitted to
@@ -222,20 +225,29 @@ sweepID = 41;
 MFinput = [lat_fzSweeps{sweepID} lat_slSweeps{sweepID} lat_saSweeps{sweepID} lat_iaSweeps{sweepID} ...
             lat_phitSweeps{sweepID} lat_vSweeps{sweepID} lat_pSweeps{sweepID} lat_nSweeps{sweepID}];
 
+% Replicate the operating conditions of the selected sweep
+reference = median(MFinput(:, 1:7), 1, 'omitnan');
+curveInput = repmat(reference, NUM_POINTS, 1);
+
+% Vary only slip angle
+sa = MFinput(:, 3);
+curveInput(:, 3) = linspace(min(sa), max(sa), nPoints)';
+
 % Call MFeval with both sets of parameters
-MFout1 = mfeval(oldParameterSet, MFinput, 211);
-MFout2 = mfeval(newParameterSet, MFinput, 211);
+oldCurve = mfeval(oldParameterSet, curveInput, USE_MODE);
+newCurve = mfeval(newParameterSet, curveInput, USE_MODE);
 
 % Plot raw data vs. fitted models
 figure;
 hold on;
 plot(lat_saSweeps{sweepID}, lat_fySweeps{sweepID}, 'o');
-plot(MFout1(:, 8), MFout1(:, 2), '-', 'linewidth', 2);
-plot(MFout2(:, 8), MFout2(:, 2), '-', 'linewidth', 2);
+plot(curveInput(:, 3), oldCurve(:, 2), '-', 'linewidth', 2);
+plot(curveInput(:, 3), newCurve(:, 2), '-', 'linewidth', 2);
 grid on;
 xlabel('Slip Angle (rad)');
 ylabel('Lateral Force (N)');
-title('Pure Lateral Slip Fitting');
+title(sprintf('Pure Lateral Slip (Fz = %.0f N, P = %.1f kPa)', ...
+        reference(1), reference(7) / 1000));
 legend('Raw Data', 'Old Model', 'New Model');
 
 % --- Pure Longitudinal Slip ---
@@ -247,20 +259,29 @@ sweepID = 14;
 MFinput = [long_fzSweeps{sweepID} long_slSweeps{sweepID} long_saSweeps{sweepID} long_iaSweeps{sweepID} ...
             long_phitSweeps{sweepID} long_vSweeps{sweepID} long_pSweeps{sweepID} long_nSweeps{sweepID}];
 
+% Replicate the operating condition of the selected sweep
+reference = median(MFinput(:, 1:7), 1, 'omitnan');
+curveInput = repmat(reference, NUM_POINTS, 1);
+
+% Vary only slip ratio
+sl = MFinput(:, 2);
+curveInput(:, 2) = linspace(min(sl), max(sl), NUM_POINTS)';
+
 % Call MFeval with both sets of parameters
-MFout1 = mfeval(oldParameterSet, MFinput, 211);
-MFout2 = mfeval(newParameterSet, MFinput, 211);
+oldCurve = mfeval(oldParameterSet, curveInput, USE_MODE);
+newCurve = mfeval(newParameterSet, curveInput, USE_MODE);
 
 % Plot raw data vs. fitted models
 figure;
 hold on;
 plot(long_slSweeps{sweepID}, long_fxSweeps{sweepID}, 'o');
-plot(MFout1(:, 7), MFout1(:, 1), '-', 'linewidth', 2);
-plot(MFout2(:, 7), MFout2(:, 1), '-', 'linewidth', 2);
+plot(curveInput(:, 2), oldCurve(:, 1), '-', 'linewidth', 2);
+plot(curveInput(:, 2), newCurve(:, 1), '-', 'linewidth', 2);
 grid on;
 xlabel('Slip Ratio');
 ylabel('Longitudinal Force (N)');
-title('Pure Longitudinal Slip Fitting');
+title(sprintf('Pure Longitudinal Slip (Fz = %.0f N, P = %.1f kPa)', ...
+        reference(1), reference(7) / 1000));
 legend('Raw Data', 'Old Model', 'New Model');
 
 % --- Combined Slip ---
@@ -272,20 +293,29 @@ sweepID = 20;
 MFinput = [comb_fzSweeps{sweepID} comb_slSweeps{sweepID} comb_saSweeps{sweepID} comb_iaSweeps{sweepID} ...
             comb_phitSweeps{sweepID} comb_vSweeps{sweepID} comb_pSweeps{sweepID} comb_nSweeps{sweepID}];
 
+% Replicate the operating conditions of the selected sweep
+reference = median(MFinput(:, 1:7), 1, 'omitnan');
+curveInput = repmat(reference, NUM_POINTS, 1);
+
+% Vary only slip ratio
+sl = MFinput(:, 2);
+curveInput(:, 2) = linspace(min(sl), max(sl), NUM_POINTS)';
+
 % Call MFeval with both sets of parameters
-MFout1 = mfeval(oldParameterSet, MFinput, 211);
-MFout2 = mfeval(newParameterSet, MFinput, 211);
+oldCurve = mfeval(oldParameterSet, curveInput, USE_MODE);
+newCurve = mfeval(newParameterSet, curveInput, USE_MODE);
 
 % Plot raw data vs. fitted models
 figure;
 hold on;
 plot(comb_fxSweeps{sweepID}, comb_fySweeps{sweepID}, 'o');
-plot(MFout1(:, 1), MFout1(:, 2), '-', 'linewidth', 2);
-plot(MFout2(:, 1), MFout2(:, 2), '-', 'linewidth', 2);
+plot(oldCurve(:, 1), oldCurve(:, 2), '-', 'linewidth', 2);
+plot(newCurve(:, 1), newCurve(:, 2), '-', 'linewidth', 2);
 grid on;
 xlabel('Longitudinal Force (N)');
 ylabel('Lateral Force (N)');
-title('Combined Slip Fitting');
+title(sprintf('Combined Slip (Fz = %.0f N, P = %.1f kPa)', ...
+        reference(1), reference(7) / 1000));
 legend('Raw Data', 'Old Model', 'New Model');
 
 % --- Other Useful Graphs ---
