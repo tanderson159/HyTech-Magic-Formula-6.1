@@ -1,9 +1,17 @@
 % === DATA LOADING ===
 
 % Data file paths
-latDataFile = 'data/B1965run16.mat'; % Data for pure lateral slip
-longDataFile = 'data/B1654run36.mat'; % Data for pure longitudinal and combined slip
-tirFile = 'data/HyTech_Hoosier_8in_LC0.tir'; % TIR file from MF52
+srcDir = fileparts(mfilename('fullpath'));
+projectDir = fileparts(srcDir);
+
+dataDir = fullfile(projectDir, 'data');
+modelsDir = fullfile(projectDir, 'models');
+
+latDataFile = fullfile(dataDir, 'B1965run16.mat'); % Data for pure lateral slip
+longDataFile = fullfile(dataDir, 'B1654run36.mat'); % Data for pure longitudinal and combined slip
+tirFile = fullfile(dataDir, 'HyTech_Hoosier_8in_LC0.tir'); % TIR file from MF52
+templateFile = fullfile(dataDir, 'MF61_template.tir'); % Template TIR file for MF61
+outputFile = fullfile(modelsDir, 'HyTech_Hoosier_MF61_TEST.tir'); % Output TIR file for fitted parameters
 
 % Tire model: Hoosier 43075 16x7.5-10 LCO
 % Test type: Free-rolling (cornering)
@@ -417,9 +425,9 @@ OptimParameterSet.SSZ4 = Q_OPTIM(4);
 
 % === TIR OUTPUT ===
 
-% Data file paths
-templateFile = 'data/MF61_template.tir';
-outputFile = 'models/HyTech_Hoosier_MF61_TEST.tir';
+if ~isfolder(modelsDir)
+    mkdir(modelsDir);
+end
 
 % Write fitted parameters to a new TIR file
 writeFittedTIR(templateFile, outputFile, OptimParameterSet);
