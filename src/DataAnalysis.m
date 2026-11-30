@@ -51,7 +51,7 @@ t = LatTireData.ET; % sec
 fz = -LatTireData.FZ; % N (pos axis upward)
 ia = deg2rad(LatTireData.IA); % rad
 p = LatTireData.P .* 1000; % Pa
-sa = deg2rad(LatTireData.SA); % rad
+sa = -deg2rad(LatTireData.SA); % rad
 sl = LatTireData.SL; % unitless
 
 % Plot some parameters vs. time to help identify each sweep
@@ -112,7 +112,7 @@ t = LongTireData.ET; % sec
 fz = -LongTireData.FZ; % N (pos axis upward)
 ia = deg2rad(LongTireData.IA); % rad
 p = LongTireData.P .* 1000; % Pa
-sa = deg2rad(LongTireData.SA); % rad
+sa = -deg2rad(LongTireData.SA); % rad
 sl = LongTireData.SL; % unitless
 
 % Plot some parameters vs. time to help identify each sweep

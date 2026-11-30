@@ -41,16 +41,16 @@ options = optimoptions('lsqnonlin', ...
 
 % Extract slip angle from raw tire data
 % Correct units to conform to ISO-W convention
-sa = deg2rad(LongTireData.SA); % rad
+sa = -deg2rad(LongTireData.SA); % rad
 
 % Initialize a new structure for combined slip data
 CombTireData = LongTireData;
 
 % Define a threshold for the slip angle
-saThreshold = -deg2rad(1);
+saThreshold = deg2rad(1);
 
 % Isolate ranges of run with ~0 SA for pure longitudinal slip
-longIdx = find(sa >= saThreshold);
+longIdx = find(sa < saThreshold);
 fieldNames = fieldnames(LongTireData);
 for i = 5:length(fieldNames)
     field = fieldNames{i};
@@ -58,7 +58,7 @@ for i = 5:length(fieldNames)
 end
 
 % Isolate ranges of run with nonzero SA for combined slip
-combIdx = find(sa < saThreshold);
+combIdx = find(sa >= saThreshold);
 for i = 5:length(fieldNames)
     field = fieldNames{i};
     CombTireData.(field) = CombTireData.(field)(combIdx);

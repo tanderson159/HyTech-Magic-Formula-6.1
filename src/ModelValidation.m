@@ -30,16 +30,16 @@ newParameterSet = mfeval.readTIR(newTirFile);
 
 % Extract slip angle from raw tire data
 % Correct units to conform to ISO-W convention
-sa = deg2rad(LongTireData.SA); % rad
+sa = -deg2rad(LongTireData.SA); % rad
 
 % Initialize a new structure for combined slip data
 CombTireData = LongTireData;
 
 % Define a threshold for the slip angle
-saThreshold = -deg2rad(1);
+saThreshold = deg2rad(1);
 
 % Isolate ranges of run with ~0 SA for pure longitudinal slip
-longIdx = find(sa >= saThreshold);
+longIdx = find(sa < saThreshold);
 fieldNames = fieldnames(LongTireData);
 for i = 5:length(fieldNames)
     field = fieldNames{i};
@@ -47,7 +47,7 @@ for i = 5:length(fieldNames)
 end
 
 % Isolate ranges of run with nonzero SA for combined slip
-combIdx = find(sa < saThreshold);
+combIdx = find(sa >= saThreshold);
 for i = 5:length(fieldNames)
     field = fieldNames{i};
     CombTireData.(field) = CombTireData.(field)(combIdx);
@@ -60,10 +60,10 @@ end
 % Extract parameters from raw tire data
 % Correct some units to conform to ISO-W convention
 t = LatTireData.ET; % sec
-fy = LatTireData.FY; % N
+fy = -LatTireData.FY; % N
 fz = -LatTireData.FZ; % N (pos axis upward)
-sl = LatTireData.SL; % unitless
-sa = deg2rad(LatTireData.SA); % rad
+sl = zeros(size(fy)); % unitless
+sa = -deg2rad(LatTireData.SA); % rad
 ia = deg2rad(LatTireData.IA); % rad
 phit = zeros(size(sa)); % 1/m
 v = LatTireData.V ./ 3.6; % m/s
@@ -79,7 +79,7 @@ timeThreshold = 20;
 % Determine the start and end indexes
 gapIdx = find(timeDiffs >= timeThreshold);
 startIdx = [1; gapIdx + 1];
-endIdx = [gapIdx; height(LatTireData)];
+endIdx = [gapIdx; numel(t)];
 
 % Use start and end indexes to separate each sweep
 lat_tSweeps = cell(numel(startIdx), 1);
@@ -114,7 +114,7 @@ t = LongTireData.ET; % sec
 fx = LongTireData.FX; % N
 fz = -LongTireData.FZ; % N (pos axis upward)
 sl = LongTireData.SL; % unitless
-sa = deg2rad(LongTireData.SA); % rad
+sa = zeros(size(sl)); % rad
 ia = deg2rad(LongTireData.IA); % rad
 phit = zeros(size(sa)); % 1/m
 v = LongTireData.V ./ 3.6; % m/s
@@ -130,7 +130,7 @@ timeThreshold = 5;
 % Determine the start and end indexes
 gapIdx = find(timeDiffs >= timeThreshold);
 startIdx = [1; gapIdx + 1];
-endIdx = [gapIdx; height(LongTireData)];
+endIdx = [gapIdx; numel(t)];
 
 % Use start and end indexes to separate each sweep
 long_tSweeps = cell(numel(startIdx), 1);
@@ -163,10 +163,10 @@ end
 % Correct some units to conform to ISO-W convention
 t = CombTireData.ET; % sec
 fx = CombTireData.FX; % N
-fy = CombTireData.FY; % N
+fy = -CombTireData.FY; % N
 fz = -CombTireData.FZ; % N (pos axis upward)
 sl = CombTireData.SL; % unitless
-sa = deg2rad(CombTireData.SA); % rad
+sa = -deg2rad(CombTireData.SA); % rad
 ia = deg2rad(CombTireData.IA); % rad
 phit = zeros(size(sa)); % 1/m
 v = CombTireData.V ./ 3.6; % m/s
@@ -182,7 +182,7 @@ timeThreshold = 5;
 % Determine the start and end indexes
 gapIdx = find(timeDiffs >= timeThreshold);
 startIdx = [1; gapIdx + 1];
-endIdx = [gapIdx; height(CombTireData)];
+endIdx = [gapIdx; numel(t)];
 
 % Use start and end indexes to separate each sweep
 comb_tSweeps = cell(numel(startIdx), 1);
