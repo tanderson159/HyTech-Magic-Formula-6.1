@@ -113,36 +113,50 @@ end
 
 % --- Pure Longitudinal Slip ---
 
-% Select a sweep to be fitted to
-s = longSweeps(14);
+% Select sweeps across multiple operating conditions
+sweepIDs = [10, 22; 8, 20; 9, 21];
 
-% Create the inputs for MFeval
-MFinput = [s.fz, s.sl, s.sa, s.ia, s.phit, s.v, s.p];
+% Determine the number of rows and columns
+[rows, cols] = size(sweepIDs);
 
-% Replicate the operating condition of the selected sweep
-reference = median(MFinput(:, 1:7), 1, 'omitnan');
-curveInput = repmat(reference, NUM_POINTS, 1);
-
-% Vary only slip ratio
-sl = MFinput(:, 2);
-curveInput(:, 2) = linspace(min(sl), max(sl), NUM_POINTS)';
-
-% Call MFeval with both sets of parameters
-oldCurve = mfeval(oldParameterSet, curveInput, USE_MODE);
-newCurve = mfeval(newParameterSet, curveInput, USE_MODE);
-
-% Plot raw data vs. fitted models
 figure;
-hold on;
-plot(s.sl, s.fx, 'o');
-plot(curveInput(:, 2), oldCurve(:, 1), '-', 'linewidth', 2);
-plot(curveInput(:, 2), newCurve(:, 1), '-', 'linewidth', 2);
-grid on;
-xlabel('Slip Ratio');
-ylabel('Longitudinal Force (N)');
-title(sprintf('Pure Longitudinal Slip (Fz = %.0f N, P = %.1f kPa)', ...
-        reference(1), reference(7) / 1000));
-legend('Raw Data', 'Old Model', 'New Model');
+t = tiledlayout(3, 2);
+title(t, 'Pure Longitudinal Slip', 'FontWeight', 'Bold');
+for r = 1:rows
+    for c = 1:cols
+        % Select the sweep to be plotted
+        sweepID = sweepIDs(r, c);
+        s = longSweeps(sweepID);
+
+        % Create the inputs for MFeval
+        MFinput = [s.fz, s.sl, s.sa, s.ia, s.phit, s.v, s.p];
+
+        % Replicate the operating conditions of the selected sweep
+        reference = median(MFinput(:, 1:7), 1, 'omitnan');
+        curveInput = repmat(reference, NUM_POINTS, 1);
+
+        % Vary only slip ratio
+        sl = MFinput(:, 2);
+        curveInput(:, 2) = linspace(min(sl), max(sl), NUM_POINTS)';
+
+        % Call MFeval with both sets of parameters
+        oldCurve = mfeval(oldParameterSet, curveInput, USE_MODE);
+        newCurve = mfeval(newParameterSet, curveInput, USE_MODE);
+
+        % Plot raw data vs. fitted models
+        nexttile;
+        hold on;
+        plot(s.sl, s.fx, 'o');
+        plot(curveInput(:, 2), oldCurve(:, 1), '-', 'linewidth', 2);
+        plot(curveInput(:, 2), newCurve(:, 1), '-', 'linewidth', 2);
+        grid on;
+        xlabel('Slip Ratio');
+        ylabel('Longitudinal Force (N)');
+        title(sprintf('Sweep %d: Fz = %.0f N, P = %.1f kPa, IA = %.2f rad', ...
+                sweepID, reference(1), reference(7) / 1000, reference(4)));
+        legend('Raw Data', 'Old Model', 'New Model');
+    end
+end
 
 % --- Combined Slip ---
 
