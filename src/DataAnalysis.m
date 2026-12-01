@@ -1,8 +1,13 @@
 % === TTC DATA ANALYSIS ===
 
 % Data file paths
-latDataFile = 'data/B1965run16.mat'; % Data for pure lateral slip
-longDataFile = 'data/B1654run36.mat'; % Data for pure longitudinal and combined slip
+srcDir = fileparts(mfilename('fullpath'));
+projectDir = fileparts(srcDir);
+
+dataDir = fullfile(projectDir, 'data');
+
+latDataFile = fullfile(dataDir, 'B1965run16.mat'); % Data for pure lateral slip
+longDataFile = fullfile(dataDir, 'B1654run36.mat'); % Data for pure longitudinal and combined slip
 
 % Tire model: Hoosier 43075 16x7.5-10 LCO
 % Test type: Free-rolling (cornering)
@@ -56,7 +61,9 @@ sl = LatTireData.SL; % unitless
 
 % Plot some parameters vs. time to help identify each sweep
 figure;
-tiledlayout(5,1);
+tiles = tiledlayout(5,1);
+title(tiles, 'Run 16: Free-Rolling (Cornering)', 'FontWeight', 'Bold');
+xlabel(tiles, 'Time (sec)');
 
 ax(1) = nexttile;
 plot(t, sa);
@@ -117,7 +124,9 @@ sl = LongTireData.SL; % unitless
 
 % Plot some parameters vs. time to help identify each sweep
 figure;
-tiledlayout(5,1);
+tiles = tiledlayout(5,1);
+title(tiles, 'Run 36: Drive/Brake/Combined', 'FontWeight', 'Bold');
+xlabel(tiles, 'Time (sec)');
 
 ax(1) = nexttile;
 plot(t, sa);
