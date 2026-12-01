@@ -219,4 +219,3 @@ SSZ3                     =  0                      $ Variation of distance s/R0 
 SSZ4                     =  0                      $ Variation of distance s/R0 with load and camber
 PPZ1                     = -0.4408                 $ Linear pressure effect on pneumatic trail
 PPZ2                     =  0                      $ Influence of inflation pressure on residual aligning torque
-QTZ1                     =  0                      $ Gyration torque constant
