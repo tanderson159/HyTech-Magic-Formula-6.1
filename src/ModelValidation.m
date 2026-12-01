@@ -76,39 +76,8 @@ plotSweeps(sweepIDs, longSweeps, oldParameterSet, newParameterSet, NUM_POINTS, U
 
 % --- Combined Slip ---
 
-% Select a sweep to be fitted to
-s = combSweeps(20);
-
-% Create the inputs for MFeval
-MFinput = [s.fz, s.sl, s.sa, s.ia, s.phit, s.v, s.p];
-
-% Replicate the operating conditions of the selected sweep
-reference = median(MFinput(:, 1:7), 1, 'omitnan');
-curveInput = repmat(reference, NUM_POINTS, 1);
-
-% Vary only slip ratio
-sl = MFinput(:, 2);
-curveInput(:, 2) = linspace(min(sl), max(sl), NUM_POINTS)';
-
-% Call MFeval with both sets of parameters
-oldCurve = mfeval(oldParameterSet, curveInput, USE_MODE);
-newCurve = mfeval(newParameterSet, curveInput, USE_MODE);
-
-% Plot raw data vs. fitted models
-figure;
-hold on;
-plot(s.fx, s.fy, 'o');
-plot(oldCurve(:, 1), oldCurve(:, 2), '-', 'linewidth', 2);
-plot(newCurve(:, 1), newCurve(:, 2), '-', 'linewidth', 2);
-grid on;
-xlabel('Longitudinal Force (N)');
-ylabel('Lateral Force (N)');
-title(sprintf('Combined Slip (Fz = %.0f N, P = %.1f kPa)', ...
-        reference(1), reference(7) / 1000));
-legend('Raw Data', 'Old Model', 'New Model');
-
-% --- Other Useful Graphs ---
-% TODO: Add other plots to check fitting quality
+sweepIDs = [6, 30; 6, 30];
+plotSweeps(sweepIDs, combSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'comb');
 
 % === HELPER FUNCTIONS ===
 
@@ -161,18 +130,20 @@ end
 
 function plotSweeps(sweepIDs, sweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, flag)
     % Verify that a valid flag is passed
-    mustBeMember(flag, {'lat', 'long'});
+    mustBeMember(flag, {'lat', 'long', 'comb'});
     
     % Determine the number of rows and columns
     [rows, cols] = size(sweepIDs);
 
     figure;
-    t = tiledlayout(3, 2);
+    t = tiledlayout(rows, cols);
 
     if strcmp(flag, 'lat')
         title(t, 'Pure Lateral Slip', 'FontWeight', 'Bold');
     elseif strcmp(flag, 'long')
         title(t, 'Pure Longitudinal Slip', 'FontWeight', 'Bold');
+    elseif strcmp(flag, 'comb')
+        title(t, 'Combined Slip', 'FontWeight', 'Bold');
     end
 
     for r = 1:rows
@@ -191,7 +162,7 @@ function plotSweeps(sweepIDs, sweeps, oldParameterSet, newParameterSet, NUM_POIN
             if strcmp(flag, 'lat')
                 sa = MFinput(:, 3);
                 curveInput(:, 3) = linspace(min(sa), max(sa), NUM_POINTS)';
-            elseif strcmp(flag, 'long')
+            elseif strcmp(flag, 'long') || strcmp(flag, 'comb')
                 sl = MFinput(:, 2);
                 curveInput(:, 2) = linspace(min(sl), max(sl), NUM_POINTS)';
             end
@@ -216,6 +187,20 @@ function plotSweeps(sweepIDs, sweeps, oldParameterSet, newParameterSet, NUM_POIN
                 plot(curveInput(:, 2), newCurve(:, 1), '-', 'linewidth', 2);
                 xlabel('Slip Ratio');
                 ylabel('Longitudinal Force (N)');
+            elseif strcmp(flag, 'comb')
+                if mod(r, 2) == 1
+                    plot(s.sl, s.fx, 'o');
+                    plot(curveInput(:, 2), oldCurve(:, 1), '-', 'linewidth', 2);
+                    plot(curveInput(:, 2), newCurve(:, 1), '-', 'linewidth', 2);
+                    xlabel('Slip Ratio');
+                    ylabel('Longitudinal Force (N)');
+                else
+                    plot(s.sl, s.fy, 'o');
+                    plot(curveInput(:, 2), oldCurve(:, 2), '-', 'linewidth', 2);
+                    plot(curveInput(:, 2), newCurve(:, 2), '-', 'linewidth', 2);
+                    xlabel('Slip Ratio');
+                    ylabel('Lateral Force (N)');
+                end
             end
 
             grid on;
