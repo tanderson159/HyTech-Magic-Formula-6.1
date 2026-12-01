@@ -66,97 +66,13 @@ USE_MODE = 211; % Use mode for mfeval
 
 % --- Pure Lateral Slip ---
 
-% Select sweeps across multiple operating conditions
 sweepIDs = [9, 25; 8, 24; 10, 26];
-
-% Determine the number of rows and columns
-[rows, cols] = size(sweepIDs);
-
-figure;
-t = tiledlayout(3, 2);
-title(t, 'Pure Lateral Slip', 'FontWeight', 'Bold');
-for r = 1:rows
-    for c = 1:cols
-        % Select the sweep to be plotted
-        sweepID = sweepIDs(r, c);
-        s = latSweeps(sweepID);
-
-        % Create the inputs for MFeval
-        MFinput = [s.fz, s.sl, s.sa, s.ia, s.phit, s.v, s.p];
-
-        % Replicate the operating conditions of the selected sweep
-        reference = median(MFinput(:, 1:7), 1, 'omitnan');
-        curveInput = repmat(reference, NUM_POINTS, 1);
-
-        % Vary only slip angle
-        sa = MFinput(:, 3);
-        curveInput(:, 3) = linspace(min(sa), max(sa), NUM_POINTS)';
-
-        % Call MFeval with both sets of parameters
-        oldCurve = mfeval(oldParameterSet, curveInput, USE_MODE);
-        newCurve = mfeval(newParameterSet, curveInput, USE_MODE);
-
-        % Plot raw data vs. fitted models
-        nexttile;
-        hold on;
-        plot(s.sa, s.fy, 'o');
-        plot(curveInput(:, 3), oldCurve(:, 2), '-', 'linewidth', 2);
-        plot(curveInput(:, 3), newCurve(:, 2), '-', 'linewidth', 2);
-        grid on;
-        xlabel('Slip Angle (rad)');
-        ylabel('Lateral Force (N)');
-        title(sprintf('Sweep %d: Fz = %.0f N, P = %.1f kPa, IA = %.2f rad', ...
-                sweepID, reference(1), reference(7) / 1000, reference(4)));
-        legend('Raw Data', 'Old Model', 'New Model');
-    end
-end
+plotSweeps(sweepIDs, latSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'lat');
 
 % --- Pure Longitudinal Slip ---
 
-% Select sweeps across multiple operating conditions
 sweepIDs = [10, 22; 8, 20; 9, 21];
-
-% Determine the number of rows and columns
-[rows, cols] = size(sweepIDs);
-
-figure;
-t = tiledlayout(3, 2);
-title(t, 'Pure Longitudinal Slip', 'FontWeight', 'Bold');
-for r = 1:rows
-    for c = 1:cols
-        % Select the sweep to be plotted
-        sweepID = sweepIDs(r, c);
-        s = longSweeps(sweepID);
-
-        % Create the inputs for MFeval
-        MFinput = [s.fz, s.sl, s.sa, s.ia, s.phit, s.v, s.p];
-
-        % Replicate the operating conditions of the selected sweep
-        reference = median(MFinput(:, 1:7), 1, 'omitnan');
-        curveInput = repmat(reference, NUM_POINTS, 1);
-
-        % Vary only slip ratio
-        sl = MFinput(:, 2);
-        curveInput(:, 2) = linspace(min(sl), max(sl), NUM_POINTS)';
-
-        % Call MFeval with both sets of parameters
-        oldCurve = mfeval(oldParameterSet, curveInput, USE_MODE);
-        newCurve = mfeval(newParameterSet, curveInput, USE_MODE);
-
-        % Plot raw data vs. fitted models
-        nexttile;
-        hold on;
-        plot(s.sl, s.fx, 'o');
-        plot(curveInput(:, 2), oldCurve(:, 1), '-', 'linewidth', 2);
-        plot(curveInput(:, 2), newCurve(:, 1), '-', 'linewidth', 2);
-        grid on;
-        xlabel('Slip Ratio');
-        ylabel('Longitudinal Force (N)');
-        title(sprintf('Sweep %d: Fz = %.0f N, P = %.1f kPa, IA = %.2f rad', ...
-                sweepID, reference(1), reference(7) / 1000, reference(4)));
-        legend('Raw Data', 'Old Model', 'New Model');
-    end
-end
+plotSweeps(sweepIDs, longSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'long');
 
 % --- Combined Slip ---
 
@@ -240,5 +156,72 @@ function sweeps = sweepIsolation(TireData, timeThreshold, flag)
     for i = 1:numel(startIdx)
         rows = startIdx(i):endIdx(i);
         sweeps(i) = table2struct(samples(rows, :), 'ToScalar', true);
+    end
+end
+
+function plotSweeps(sweepIDs, sweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, flag)
+    % Verify that a valid flag is passed
+    mustBeMember(flag, {'lat', 'long'});
+    
+    % Determine the number of rows and columns
+    [rows, cols] = size(sweepIDs);
+
+    figure;
+    t = tiledlayout(3, 2);
+
+    if strcmp(flag, 'lat')
+        title(t, 'Pure Lateral Slip', 'FontWeight', 'Bold');
+    elseif strcmp(flag, 'long')
+        title(t, 'Pure Longitudinal Slip', 'FontWeight', 'Bold');
+    end
+
+    for r = 1:rows
+        for c = 1:cols
+            % Select the sweep to be plotted
+            sweepID = sweepIDs(r, c);
+            s = sweeps(sweepID);
+
+            % Create the inputs for MFeval
+            MFinput = [s.fz, s.sl, s.sa, s.ia, s.phit, s.v, s.p];
+
+            % Replicate the operating conditions of the selected sweep
+            reference = median(MFinput(:, 1:7), 1, 'omitnan');
+            curveInput = repmat(reference, NUM_POINTS, 1);
+
+            if strcmp(flag, 'lat')
+                sa = MFinput(:, 3);
+                curveInput(:, 3) = linspace(min(sa), max(sa), NUM_POINTS)';
+            elseif strcmp(flag, 'long')
+                sl = MFinput(:, 2);
+                curveInput(:, 2) = linspace(min(sl), max(sl), NUM_POINTS)';
+            end
+
+            % Call MFeval with both sets of parameters
+            oldCurve = mfeval(oldParameterSet, curveInput, USE_MODE);
+            newCurve = mfeval(newParameterSet, curveInput, USE_MODE);
+
+            % Plot raw data vs. fitted models
+            nexttile;
+            hold on;
+
+            if strcmp(flag, 'lat')
+                plot(s.sa, s.fy, 'o');
+                plot(curveInput(:, 3), oldCurve(:, 2), '-', 'linewidth', 2);
+                plot(curveInput(:, 3), newCurve(:, 2), '-', 'linewidth', 2);
+                xlabel('Slip Angle (rad)');
+                ylabel('Lateral Force (N)');
+            elseif strcmp(flag, 'long')
+                plot(s.sl, s.fx, 'o');
+                plot(curveInput(:, 2), oldCurve(:, 1), '-', 'linewidth', 2);
+                plot(curveInput(:, 2), newCurve(:, 1), '-', 'linewidth', 2);
+                xlabel('Slip Ratio');
+                ylabel('Longitudinal Force (N)');
+            end
+
+            grid on;
+            title(sprintf('Sweep %d: Fz = %.0f N, P = %.1f kPa, IA = %.2f rad', ...
+                    sweepID, reference(1), reference(7) / 1000, reference(4)));
+            legend('Raw Data', 'Old Model', 'New Model');
+        end
     end
 end
