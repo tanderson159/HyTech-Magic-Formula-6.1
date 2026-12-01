@@ -1,4 +1,4 @@
-% === TTC DATA ANALYSIS ===
+% === DATA LOADING ===
 
 % Data file paths
 srcDir = fileparts(mfilename('fullpath'));
@@ -41,116 +41,66 @@ LongTireData = load(longDataFile);
 % TSTO: Tire surface temperature @ outboard (°C)
 % V: Road speed (kph)
 
-% --- Notes from Run Guide ---
-% 1) Cornering tests are broken into 2 runs
-% 2) Test begins w/ 12 "cold-to-hot" SA sweeps @ one load
-% 3) Break-in block occurs before main sweeps start
-% 3) Main sweeps involve sweeping SA through +/- 12 deg at each op condition
-% 4) Test ends w/ a block of IA sweeps @ 0 SA
+% === DATA PLOTTING ===
 
-% --- Pure Lateral Slip ---
+% --- Run 16: Free-Rolling (Cornering) ---
 
-% Extract the relevant parameters for graphing
-% Correct some units to conform to ISO-W convention
-t = LatTireData.ET; % sec
-fz = -LatTireData.FZ; % N (pos axis upward)
-ia = deg2rad(LatTireData.IA); % rad
-p = LatTireData.P .* 1000; % Pa
-sa = -deg2rad(LatTireData.SA); % rad
-sl = LatTireData.SL; % unitless
+plotRunData(LatTireData, 'cornering');
 
-% Plot some parameters vs. time to help identify each sweep
-figure;
-tiles = tiledlayout(5,1);
-title(tiles, 'Run 16: Free-Rolling (Cornering)', 'FontWeight', 'Bold');
-xlabel(tiles, 'Time (sec)');
+% --- Run 36: Drive/Brake/Combined ---
 
-ax(1) = nexttile;
-plot(t, sa);
-ylabel('Slip Angle (rad)');
-grid on;
+plotRunData(LongTireData, 'drive/brake');
 
-ax(2) = nexttile;
-plot(t, sl);
-ylabel('Slip Ratio');
-grid on;
+% === HELPER FUNCTIONS ===
 
-ax(3) = nexttile;
-plot(t, fz);
-ylabel('Normal Load (N)');
-grid on;
+function plotRunData(TireData, flag)
+    % Verify that a valid flag is passed
+    mustBeMember(flag, {'cornering', 'drive/brake'});
 
-ax(4) = nexttile;
-plot(t, p);
-ylabel('Pressure (Pa)');
-grid on;
+    % Extract the relevant parameters for plotting
+    % Correct some units to conform to ISO-W convention
+    t = TireData.ET; % sec
+    sa = -deg2rad(TireData.SA); % rad
+    sl = TireData.SL; % unitless
+    fz = -TireData.FZ; % N (pos axis upward)
+    p = TireData.P .* 1000; % Pa
+    ia = deg2rad(TireData.IA); % rad
 
-ax(5) = nexttile;
-plot(t, ia);
-ylabel('Inclination Angle (rad)');
-grid on;
+    figure;
+    tiles = tiledlayout(5,1);
 
-linkaxes(ax, 'x');
+    if strcmp(flag, 'cornering')
+        title(tiles, 'Run 16: Free-Rolling (Cornering)', 'FontWeight', 'Bold');
+    elseif strcmp(flag, 'drive/brake')
+        title(tiles, 'Run 36: Drive/Brake/Combined', 'FontWeight', 'Bold');
+    end
 
-% --- Initial Observations ---
-% 1) Pressure varies between 8 psi and 12 psi
-% 2) Camber varies between 0 deg, 2 deg, and 4 deg
-% --- Camber Boundaries ---
-% 1-6 -> 0 deg
-% 7-11 -> 2 deg
-% 12-16 -> 4 deg
-% 17-22 -> 0 deg
-% 23-27 -> 2 deg
-% 28-32 -> 4 deg
-% 33-42 -> 0 deg
-% --- Pressure Boundaries ---
-% 1-16 -> 8 psi
-% 16-42 -> 12 psi
+    xlabel(tiles, 'Time (sec)');
+    
+    ax(1) = nexttile;
+    plot(t, sa);
+    ylabel('Slip Angle (rad)');
+    grid on;
 
-% --- Notes from Run Guide ---
-% 1) SA is NOT held constant during the warm up portion of the drive/brake test
-% 2) Otherwise, SA is held constant
+    ax(2) = nexttile;
+    plot(t, sl);
+    ylabel('Slip Ratio');
+    grid on;
 
-% --- Pure Longitudinal and Combined Slip ---
+    ax(3) = nexttile;
+    plot(t, fz);
+    ylabel('Normal Load (N)');
+    grid on;
 
-% Extract the relevant parameters for graphing
-% Correct some units to conform to ISO-W convention
-t = LongTireData.ET; % sec
-fz = -LongTireData.FZ; % N (pos axis upward)
-ia = deg2rad(LongTireData.IA); % rad
-p = LongTireData.P .* 1000; % Pa
-sa = -deg2rad(LongTireData.SA); % rad
-sl = LongTireData.SL; % unitless
+    ax(4) = nexttile;
+    plot(t, p);
+    ylabel('Pressure (Pa)');
+    grid on;
 
-% Plot some parameters vs. time to help identify each sweep
-figure;
-tiles = tiledlayout(5,1);
-title(tiles, 'Run 36: Drive/Brake/Combined', 'FontWeight', 'Bold');
-xlabel(tiles, 'Time (sec)');
+    ax(5) = nexttile;
+    plot(t, ia);
+    ylabel('Inclination Angle (rad)');
+    grid on;
 
-ax(1) = nexttile;
-plot(t, sa);
-ylabel('Slip Angle (rad)');
-grid on;
-
-ax(2) = nexttile;
-plot(t, sl);
-ylabel('Slip Ratio');
-grid on;
-
-ax(3) = nexttile;
-plot(t, fz);
-ylabel('Normal Load (N)');
-grid on;
-
-ax(4) = nexttile;
-plot(t, p);
-ylabel('Pressure (Pa)');
-grid on;
-
-ax(5) = nexttile;
-plot(t, ia);
-ylabel('Inclination Angle (rad)');
-grid on;
-
-linkaxes(ax, 'x');
+    linkaxes(ax, 'x');
+end
