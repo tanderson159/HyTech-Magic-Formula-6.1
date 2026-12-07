@@ -120,7 +120,7 @@ Y_OPTIM = expandCoefficients(zFit, y0, active, scale);
 
 % Output the results of the fitting stage
 fprintf('=== STAGE 1: PURE LATERAL SLIP ===\n');
-fitOutput(rBefore, rAfter, exitflag, output);
+fitOutput(rBefore, rAfter, exitflag, output, 1);
 
 % Create a copy of the initial parameters
 OptimParameterSet = InitialParameterSet;
@@ -202,7 +202,7 @@ X_OPTIM = expandCoefficients(zFit, x0, active, scale);
 
 % Output the results of the fitting stage
 fprintf('=== STAGE 2: PURE LONGITUDINAL SLIP ===\n');
-fitOutput(rBefore, rAfter, exitflag, output);
+fitOutput(rBefore, rAfter, exitflag, output, 2);
 
 % Replace the fitted parameters in the new parameter set
 OptimParameterSet.PCX1 = X_OPTIM(1);
@@ -283,7 +283,7 @@ M_OPTIM = expandCoefficients(zFit, m0, active, scale);
 
 % Output the results of the fitting stage
 fprintf('=== STAGE 3: ALIGNING MOMENT ===\n');
-fitOutput(rBefore, rAfter, exitflag, output);
+fitOutput(rBefore, rAfter, exitflag, output, 3);
 
 % Replace the fitted parameters in the new parameter set
 OptimParameterSet.QBZ1  = M_OPTIM(1);
@@ -369,7 +369,7 @@ C_OPTIM = expandCoefficients(zFit, c0, active, scale);
 
 % Output the results of the fitting stage
 fprintf('=== STAGE 4: COMBINED SLIP (FX/FY) ===\n');
-fitOutput(rBefore, rAfter, exitflag, output);
+fitOutput(rBefore, rAfter, exitflag, output, 4);
 
 % Replace the fitted parameters in the new parameter set
 OptimParameterSet.RBX1 = C_OPTIM(1);
@@ -415,7 +415,7 @@ rBefore = fun(q0);
 
 % Output the results of the fitting stage
 fprintf('=== STAGE 5: COMBINED SLIP (MZ) ===\n');
-fitOutput(rBefore, rAfter, exitflag, output);
+fitOutput(rBefore, rAfter, exitflag, output, 5);
 
 % Replace the fitted parameters in the new parameter set
 OptimParameterSet.SSZ1 = Q_OPTIM(1);
@@ -704,8 +704,7 @@ function [error] = costCombinedFxFy(C, Data, ParameterSet)
     fy_pred = OUTPUT(:, 2);
 
     % Calculate prediction error against the data
-    error = [fx - fx_pred;
-            fy - fy_pred];
+    error = [fx - fx_pred, fy - fy_pred];
 end
 
 function [error] = costCombinedMz(Q, Data, ParameterSet)
@@ -763,13 +762,18 @@ function full = expandCoefficients(z, seed, active, scale)
     full(active) = seed(active) + scale .* z;
 end
 
-function fitOutput(rBefore, rAfter, exitflag, output)
+function fitOutput(rBefore, rAfter, exitflag, output, numStage)
     fprintf('Exit flag: %d\n', exitflag);
     fprintf('%s\n', output.message);
     fprintf('First-order optimality: %.2f\n', output.firstorderopt);
-    rmseBefore = sqrt(mean(rBefore .^ 2));
-    rmseAfter = sqrt(mean(rAfter .^ 2));
-    fprintf('RMSE: %.2f -> %.2f\n\n', rmseBefore, rmseAfter);
+    rmseBefore = sqrt(mean(rBefore.^2, 1));
+    rmseAfter  = sqrt(mean(rAfter.^2, 1));
+    if numStage ~= 4
+        fprintf('RMSE: %.3f -> %.3f\n\n', rmseBefore, rmseAfter);
+    else
+        fprintf('RMSE (Fx): %.3f -> %.3f\n', rmseBefore(1), rmseAfter(1));
+        fprintf('RMSE (Fy): %.3f -> %.3f\n\n', rmseBefore(2), rmseAfter(2));
+    end
 end
 
 function writeFittedTIR(templateFile, outputFile, ParameterSet)
