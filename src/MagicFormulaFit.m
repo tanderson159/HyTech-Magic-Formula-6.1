@@ -104,7 +104,7 @@ y0(26) = InitialParameterSet.PPY4;   % Quadratic influence of inflation pressure
 y0(27) = InitialParameterSet.PPY5;   % Influence of inflation pressure on camber stiffness
 
 % Define the active coefficients to be fitted during this stage
-active = [2 3 10 11 17 19 23 25];
+active = [2 3 10 11 12 17 19 23 25];
 scale = max(abs(y0(active)), 0.1);
 
 % Declare an anonymous cost function using lsqnonlin
