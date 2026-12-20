@@ -176,17 +176,49 @@ function plotSweeps(sweepIDs, sweeps, oldParameterSet, newParameterSet, NUM_POIN
             hold on;
 
             if strcmp(flag, 'lat')
+                saThreshold = deg2rad(1);
+
+                % Calculate the stiffness from the raw data
+                CalphaMeasured = calculateStiffness(s.sa, s.fy, saThreshold, 'lat');
+
+                saModel = curveInput(:, 3);
+                fyOld = oldCurve(:, 2);
+                fyNew = newCurve(:, 2);
+
+                % Calculate the stiffnesses from the fitted models
+                CalphaOld = calculateStiffness(saModel, fyOld, saThreshold, 'lat');
+                CalphaNew = calculateStiffness(saModel, fyNew, saThreshold, 'lat');
+
                 plot(s.sa, s.fy, 'o');
-                plot(curveInput(:, 3), oldCurve(:, 2), '-', 'linewidth', 2);
-                plot(curveInput(:, 3), newCurve(:, 2), '-', 'linewidth', 2);
+                plot(saModel, fyOld, '-', 'linewidth', 2);
+                plot(saModel, fyNew, '-', 'linewidth', 2);
                 xlabel('Slip Angle (rad)');
                 ylabel('Lateral Force (N)');
+                subtitle(sprintf(...
+                    'Measured: %.1f | Old: %.1f | New: %.1f N/deg', ...
+                    CalphaMeasured, CalphaOld, CalphaNew));
             elseif strcmp(flag, 'long')
+                slThreshold = 0.01;
+
+                % Calculate the stiffness from the raw data
+                CkappaMeasured = calculateStiffness(s.sl, s.fx, slThreshold, 'long');
+
+                slModel = curveInput(:, 2);
+                fxOld = oldCurve(:, 1);
+                fxNew = newCurve(:, 1);
+
+                % Calculate the stiffnesses from the fitted models
+                CkappaOld = calculateStiffness(slModel, fxOld, slThreshold, 'long');
+                CkappaNew = calculateStiffness(slModel, fxNew, slThreshold, 'long');
+
                 plot(s.sl, s.fx, 'o');
                 plot(curveInput(:, 2), oldCurve(:, 1), '-', 'linewidth', 2);
                 plot(curveInput(:, 2), newCurve(:, 1), '-', 'linewidth', 2);
                 xlabel('Slip Ratio');
                 ylabel('Longitudinal Force (N)');
+                subtitle(sprintf(...
+                    'Measured: %.1f | Old: %.1f | New: %.1f N/unit slip', ...
+                    CkappaMeasured, CkappaOld, CkappaNew));
             elseif strcmp(flag, 'comb')
                 if mod(r, 2) == 1
                     plot(s.sl, s.fx, 'o');
@@ -208,5 +240,73 @@ function plotSweeps(sweepIDs, sweeps, oldParameterSet, newParameterSet, NUM_POIN
                     sweepID, reference(1), reference(7) / 1000, reference(4)));
             legend('Raw Data', 'Old Model', 'New Model');
         end
+    end
+end
+
+function compareStiffness(sweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, flag)
+    % Verify that a valid flag is passed
+    mustBeMember(flag, {'lat', 'long'});
+
+    sweepResults = table('Size', [numel(sweeps), 7], ...
+                        'VariableNames', {'sweep', 'fz', 'p', 'ia', 'measured', 'old', 'new'});
+
+    for i = 1:numel(sweeps)
+        % Extract the sweep
+        s = sweeps(i);
+
+        % Create the inputs for MFeval
+        MFinput = [s.fz, s.sl, s.sa, s.ia, s.phit, s.v, s.p];
+
+        % Replicate the operating conditions of the selected sweep
+        reference = median(MFinput(:, 1:7), 1, 'omitnan');
+        curveInput = repmat(reference, NUM_POINTS, 1);
+
+        if strcmp(flag, 'lat')
+            sa = MFinput(:, 3);
+            curveInput(:, 3) = linspace(min(sa), max(sa), NUM_POINTS)';
+        elseif strcmp(flag, 'long') || strcmp(flag, 'comb')
+            sl = MFinput(:, 2);
+            curveInput(:, 2) = linspace(min(sl), max(sl), NUM_POINTS)';
+        end
+
+        % Call MFeval with both sets of parameters
+        oldCurve = mfeval(oldParameterSet, curveInput, USE_MODE);
+        newCurve = mfeval(newParameterSet, curveInput, USE_MODE);
+
+        saThreshold = deg2rad(1);
+
+        % Calculate the stiffness from the raw data
+        CalphaMeasured = calculateStiffness(s.sa, s.fy, saThreshold, 'lat');
+
+        saModel = curveInput(:, 3);
+        fyOld = oldCurve(:, 2);
+        fyNew = newCurve(:, 2);
+
+        % Calculate the stiffnesses from the fitted models
+        CalphaOld = calculateStiffness(saModel, fyOld, saThreshold, 'lat');
+        CalphaNew = calculateStiffness(saModel, fyNew, saThreshold, 'lat');
+
+        % Update sweep results
+        sweepResults.sweep(i) = i;
+        sweepResults.fz(i) = reference(1);
+        sweepResults.p(i) = reference(7);
+        sweepResults.ia(i) = reference(4);
+        sweepResults.measured(i) = CalphaMeasured;
+        sweepResults.old(i) = CalphaOld;
+        sweepResults.new(i) = CalphaNew;
+    end
+end
+
+function stiffness = calculateStiffness(slip, force, threshold, flag)
+    % Verify that a valid flag is passed
+    mustBeMember(flag, {'lat', 'long'});
+
+    idx = abs(slip) <= threshold;
+    coeff = polyfit(slip(idx), force(idx), 1);
+
+    if strcmp(flag, 'lat')
+        stiffness = -coeff(1) * pi / 180;
+    elseif strcmp(flag, 'long')
+        stiffness = coeff(1);
     end
 end
