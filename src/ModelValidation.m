@@ -302,11 +302,11 @@ function compareStiffness(sweeps, oldParameterSet, newParameterSet, NUM_POINTS, 
     if strcmp(flag, 'lat')
         title(t, 'Cornering Stiffness vs. Normal Load', 'FontWeight', 'Bold');
         xlabel(t, 'Normal Load (N)');
-        ylabel(t, 'Cornering Stiffness (N/rad)');
+        ylabel(t, 'Cornering Stiffness (N/°)');
     elseif strcmp(flag, 'long')
         title(t, 'Longitudinal Slip Stiffness vs. Normal Load', 'FontWeight', 'Bold');
         xlabel(t, 'Normal Load (N)');
-        ylabel(t, 'Longitudinal Slip Stiffness (N/unit slip)');
+        ylabel(t, 'Longitudinal Slip Stiffness (N/% slip)');
     end
 
     % Pre-allocate as a graphics object array
@@ -322,9 +322,15 @@ function compareStiffness(sweeps, oldParameterSet, newParameterSet, NUM_POINTS, 
         xlim([200, inf]);
         hold on;
 
-        plot(group.fz, group.measured, 'o');
-        plot(group.fz, group.old, '--', 'LineWidth', 2);
-        plot(group.fz, group.new, '-', 'LineWidth', 2);
+        if strcmp(flag, 'lat')
+            plot(group.fz, group.measured * pi / 180, 'o');
+            plot(group.fz, group.old * pi / 180, '--', 'LineWidth', 2);
+            plot(group.fz, group.new * pi / 180, '-', 'LineWidth', 2);
+        elseif strcmp(flag, 'long')
+            plot(group.fz, group.measured / 100, 'o');
+            plot(group.fz, group.old / 100, '--', 'LineWidth', 2);
+            plot(group.fz, group.new / 100, '-', 'LineWidth', 2);
+        end
 
         grid on;
 
@@ -353,7 +359,7 @@ function stiffness = calculateStiffness(slip, force, threshold, flag)
     coeff = polyfit(slip(idx), force(idx), 1);
 
     if strcmp(flag, 'lat')
-        stiffness = -coeff(1) * pi / 180;
+        stiffness = -coeff(1);
     elseif strcmp(flag, 'long')
         stiffness = coeff(1);
     end
