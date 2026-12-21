@@ -50,7 +50,7 @@ CombTireData = LongTireData;
 saThreshold = deg2rad(1);
 
 % Isolate ranges of run with ~0 SA for pure longitudinal slip
-longIdx = find(sa < saThreshold);
+longIdx = abs(sa) < saThreshold;
 fieldNames = fieldnames(LongTireData);
 for i = 5:length(fieldNames)
     field = fieldNames{i};
@@ -58,7 +58,7 @@ for i = 5:length(fieldNames)
 end
 
 % Isolate ranges of run with nonzero SA for combined slip
-combIdx = find(sa >= saThreshold);
+combIdx = abs(sa) >= saThreshold;
 for i = 5:length(fieldNames)
     field = fieldNames{i};
     CombTireData.(field) = CombTireData.(field)(combIdx);
