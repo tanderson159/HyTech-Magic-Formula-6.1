@@ -84,6 +84,9 @@ USE_MODE = 211; % Use mode for mfeval
 % --- Pure Lateral Slip ---
 compareStiffness(latSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'lat');
 
+% --- Pure Longitudinal Slip ---
+compareStiffness(longSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'long');
+
 % === HELPER FUNCTIONS ===
 
 function sweeps = sweepIsolation(TireData, timeThreshold, flag)
@@ -250,42 +253,33 @@ function compareStiffness(sweeps, oldParameterSet, newParameterSet, NUM_POINTS, 
         newCurve = mfeval(newParameterSet, curveInput, USE_MODE);
 
         if strcmp(flag, 'lat')
-            saThreshold = deg2rad(1);
+            slipMeasured = s.sa;
+            forceMeasured = s.fy;
 
-            % Calculate the stiffness from the raw data
-            CalphaMeasured = calculateStiffness(s.sa, s.fy, saThreshold, 'lat');
+            slipModel = curveInput(:, 3);
+            forceOld = oldCurve(:, 2);
+            forceNew = newCurve(:, 2);
 
-            saModel = curveInput(:, 3);
-            fyOld = oldCurve(:, 2);
-            fyNew = newCurve(:, 2);
-
-            % Calculate the stiffnesses from the fitted models
-            CalphaOld = calculateStiffness(saModel, fyOld, saThreshold, 'lat');
-            CalphaNew = calculateStiffness(saModel, fyNew, saThreshold, 'lat');
-
-            % Update sweep results
-            sweepResults{i, :} = [i, reference(1), reference(7), ...
-                            reference(4), reference(6), ...
-                            CalphaMeasured, CalphaOld, CalphaNew];
+            threshold = deg2rad(1);
         elseif strcmp(flag, 'long')
-            slThreshold = 0.01;
+            slipMeasured = s.sl;
+            forceMeasured = s.fx;
 
-            % Calculate the stiffness from the raw data
-            CkappaMeasured = calculateStiffness(s.sl, s.fx, slThreshold, 'long');
+            slipModel = curveInput(:, 2);
+            forceOld = oldCurve(:, 1);
+            forceNew = newCurve(:, 1);
 
-            slModel = curveInput(:, 2);
-            fxOld = oldCurve(:, 1);
-            fxNew = newCurve(:, 1);
-
-            % Calculate the stiffnesses from the fitted models
-            CkappaOld = calculateStiffness(slModel, fxOld, slThreshold, 'long');
-            CkappaNew = calculateStiffness(slModel, fxNew, slThreshold, 'long');
-
-            % Update sweep results
-            sweepResults{i, :} = [i, reference(1), reference(7), ...
-                            reference(4), reference(6), ...
-                            CkappaMeasured, CkappaOld, CkappaNew];
+            threshold = 0.01;
         end
+
+        kMeasured = calculateStiffness(slipMeasured, forceMeasured, threshold, flag);
+        kOld = calculateStiffness(slipModel, forceOld, threshold, flag);
+        kNew = calculateStiffness(slipModel, forceNew, threshold, flag);
+
+        % Update sweep results
+        sweepResults{i, :} = [i, reference(1), reference(7), ...
+                        reference(4), reference(6), ...
+                        kMeasured, kOld, kNew];
     end
 
     % Determine nominal operating conditions
@@ -298,7 +292,57 @@ function compareStiffness(sweeps, oldParameterSet, newParameterSet, NUM_POINTS, 
     [groupID, groupConditions] = findgroups(conditions);
     sweepResults.groupID = groupID;
 
+    % Extract and sort each group by vertical load
+    numGroups = height(groupConditions);
+
+    % Initialize the figure
+    figure;
+    t = tiledlayout('flow');
+
+    if strcmp(flag, 'lat')
+        title(t, 'Cornering Stiffness vs. Normal Load', 'FontWeight', 'Bold');
+        xlabel(t, 'Normal Load (N)');
+        ylabel(t, 'Cornering Stiffness (N/rad)');
+    elseif strcmp(flag, 'long')
+        title(t, 'Longitudinal Slip Stiffness vs. Normal Load', 'FontWeight', 'Bold');
+        xlabel(t, 'Normal Load (N)');
+        ylabel(t, 'Longitudinal Slip Stiffness (N/unit slip)');
+    end
+
+    % Pre-allocate as a graphics object array
+    ax = gobjects(1, numGroups);
     
+    for i = 1:numGroups
+        idx = sweepResults.groupID == i;
+
+        group = sweepResults(idx, :);
+        group = sortrows(group, 'fz', 'ascend');
+
+        ax(i) = nexttile;
+        xlim([200, inf]);
+        hold on;
+
+        plot(group.fz, group.measured, 'o');
+        plot(group.fz, group.old, '--', 'LineWidth', 2);
+        plot(group.fz, group.new, '-', 'LineWidth', 2);
+
+        grid on;
+
+        p = groupConditions.pNom(i);
+        ia = groupConditions.iaNom(i);
+        v = groupConditions.vNom(i);
+
+        title(sprintf('P = %d psi, IA = %d°, V = %d mph', ...
+                        p, ia, v));
+        
+        if i == 1
+            lgd = legend('Measured', 'Old Model', 'New Model', ...
+                    'Orientation', 'horizontal');
+            lgd.Layout.Tile = 'south';   
+        end
+    end
+
+    linkaxes(ax, 'xy');
 end
 
 function stiffness = calculateStiffness(slip, force, threshold, flag)
