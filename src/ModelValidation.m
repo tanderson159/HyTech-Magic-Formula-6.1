@@ -66,24 +66,23 @@ USE_MODE = 211; % Use mode for mfeval
 
 % --- Pure Lateral Slip ---
 
-sweepIDs = [9, 25; 8, 24; 10, 26];
-plotSweeps(sweepIDs, latSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'lat');
+% sweepIDs = [9, 25; 8, 24; 10, 26];
+% plotSweeps(sweepIDs, latSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'lat');
 
 % --- Pure Longitudinal Slip ---
 
-sweepIDs = [10, 22; 8, 20; 9, 21];
-plotSweeps(sweepIDs, longSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'long');
+% sweepIDs = [10, 22; 8, 20; 9, 21];
+% plotSweeps(sweepIDs, longSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'long');
 
 % --- Combined Slip ---
 
-sweepIDs = [6, 30; 6, 30];
-plotSweeps(sweepIDs, combSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'comb');
+% sweepIDs = [6, 30; 6, 30];
+% plotSweeps(sweepIDs, combSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'comb');
 
 % === STIFFNESS TESTS ===
 
 % --- Pure Lateral Slip ---
-sweepResults = compareStiffness(latSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'lat');
-disp(sweepResults);
+compareStiffness(latSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'lat');
 
 % === HELPER FUNCTIONS ===
 
@@ -217,7 +216,7 @@ function plotSweeps(sweepIDs, sweeps, oldParameterSet, newParameterSet, NUM_POIN
     end
 end
 
-function sweepResults = compareStiffness(sweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, flag)
+function compareStiffness(sweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, flag)
     % Verify that a valid flag is passed
     mustBeMember(flag, {'lat', 'long'});
 
@@ -288,6 +287,18 @@ function sweepResults = compareStiffness(sweeps, oldParameterSet, newParameterSe
                             CkappaMeasured, CkappaOld, CkappaNew];
         end
     end
+
+    % Determine nominal operating conditions
+    sweepResults.pNom = round(sweepResults.p / 6894.757);
+    sweepResults.iaNom = round(rad2deg(sweepResults.ia));
+    sweepResults.vNom = round(sweepResults.v * 2.23694);
+
+    % Identify unique combinations of operating conditions
+    conditions = sweepResults(:, {'pNom', 'iaNom', 'vNom'});
+    [groupID, groupConditions] = findgroups(conditions);
+    sweepResults.groupID = groupID;
+
+    
 end
 
 function stiffness = calculateStiffness(slip, force, threshold, flag)
