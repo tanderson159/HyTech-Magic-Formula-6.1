@@ -82,10 +82,10 @@ USE_MODE = 211; % Use mode for mfeval
 % === STIFFNESS TESTS ===
 
 % --- Pure Lateral Slip ---
-compareStiffness(latSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'lat');
+compareStiffness(latSweeps, oldParameterSet, newParameterSet, USE_MODE, 'lat');
 
 % --- Pure Longitudinal Slip ---
-compareStiffness(longSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'long');
+compareStiffness(longSweeps, oldParameterSet, newParameterSet, USE_MODE, 'long');
 
 % === HELPER FUNCTIONS ===
 
@@ -219,7 +219,7 @@ function plotSweeps(sweepIDs, sweeps, oldParameterSet, newParameterSet, NUM_POIN
     end
 end
 
-function compareStiffness(sweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, flag)
+function compareStiffness(sweeps, oldParameterSet, newParameterSet, USE_MODE, flag)
     % Verify that a valid flag is passed
     mustBeMember(flag, {'lat', 'long'});
 
@@ -238,43 +238,38 @@ function compareStiffness(sweeps, oldParameterSet, newParameterSet, NUM_POINTS, 
 
         % Replicate the operating conditions of the selected sweep
         reference = median(MFinput(:, 1:7), 1, 'omitnan');
-        curveInput = repmat(reference, NUM_POINTS, 1);
 
         if strcmp(flag, 'lat')
-            sa = MFinput(:, 3);
-            curveInput(:, 3) = linspace(min(sa), max(sa), NUM_POINTS)';
+            slipMeasured = s.sa;
+            forceMeasured = s.fy;
+            threshold = deg2rad(1);
+            slipCol = 3;
+            forceCol = 2;
         elseif strcmp(flag, 'long')
-            sl = MFinput(:, 2);
-            curveInput(:, 2) = linspace(min(sl), max(sl), NUM_POINTS)';
+            slipMeasured = s.sl;
+            forceMeasured = s.fx;
+            threshold = 0.01;
+            slipCol = 2;
+            forceCol = 1;
         end
+
+        idx = abs(slipMeasured) <= threshold;
+
+        % Isolate the linear region
+        slipLinear = slipMeasured(idx);
+        forceLinear = forceMeasured(idx);
+
+        curveInput = repmat(reference, nnz(idx), 1);
+        curveInput(:, slipCol) = slipLinear;
 
         % Call MFeval with both sets of parameters
         oldCurve = mfeval(oldParameterSet, curveInput, USE_MODE);
         newCurve = mfeval(newParameterSet, curveInput, USE_MODE);
 
-        if strcmp(flag, 'lat')
-            slipMeasured = s.sa;
-            forceMeasured = s.fy;
-
-            slipModel = curveInput(:, 3);
-            forceOld = oldCurve(:, 2);
-            forceNew = newCurve(:, 2);
-
-            threshold = deg2rad(1);
-        elseif strcmp(flag, 'long')
-            slipMeasured = s.sl;
-            forceMeasured = s.fx;
-
-            slipModel = curveInput(:, 2);
-            forceOld = oldCurve(:, 1);
-            forceNew = newCurve(:, 1);
-
-            threshold = 0.01;
-        end
-
-        kMeasured = calculateStiffness(slipMeasured, forceMeasured, threshold, flag);
-        kOld = calculateStiffness(slipModel, forceOld, threshold, flag);
-        kNew = calculateStiffness(slipModel, forceNew, threshold, flag);
+        % Calculate the stiffnesses
+        kMeasured = calculateStiffness(slipLinear, forceLinear, flag);
+        kOld = calculateStiffness(slipLinear, oldCurve(:, forceCol), flag);
+        kNew = calculateStiffness(slipLinear, newCurve(:, forceCol), flag);
 
         % Update sweep results
         sweepResults{i, :} = [i, reference(1), reference(7), ...
@@ -351,12 +346,11 @@ function compareStiffness(sweeps, oldParameterSet, newParameterSet, NUM_POINTS, 
     linkaxes(ax, 'xy');
 end
 
-function stiffness = calculateStiffness(slip, force, threshold, flag)
+function stiffness = calculateStiffness(slip, force, flag)
     % Verify that a valid flag is passed
     mustBeMember(flag, {'lat', 'long'});
 
-    idx = abs(slip) <= threshold;
-    coeff = polyfit(slip(idx), force(idx), 1);
+    coeff = polyfit(slip, force, 1);
 
     if strcmp(flag, 'lat')
         stiffness = -coeff(1);
