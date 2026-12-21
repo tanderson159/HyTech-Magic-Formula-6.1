@@ -82,10 +82,12 @@ USE_MODE = 211; % Use mode for mfeval
 % === STIFFNESS TESTS ===
 
 % --- Pure Lateral Slip ---
-compareStiffness(latSweeps, oldParameterSet, newParameterSet, USE_MODE, 'lat');
+latResults = compareStiffness(latSweeps, oldParameterSet, newParameterSet, USE_MODE, 'lat');
+disp(groupsummary(latResults, {'pNom', 'iaNom', 'vNom'}, 'mean', {'pctErrorOld', 'pctErrorNew'}));
 
 % --- Pure Longitudinal Slip ---
-compareStiffness(longSweeps, oldParameterSet, newParameterSet, USE_MODE, 'long');
+longResults = compareStiffness(longSweeps, oldParameterSet, newParameterSet, USE_MODE, 'long');
+disp(groupsummary(longResults, {'pNom', 'iaNom', 'vNom'}, 'mean', {'pctErrorOld', 'pctErrorNew'}));
 
 % === HELPER FUNCTIONS ===
 
@@ -219,7 +221,7 @@ function plotSweeps(sweepIDs, sweeps, oldParameterSet, newParameterSet, NUM_POIN
     end
 end
 
-function compareStiffness(sweeps, oldParameterSet, newParameterSet, USE_MODE, flag)
+function sweepResults = compareStiffness(sweeps, oldParameterSet, newParameterSet, USE_MODE, flag)
     % Verify that a valid flag is passed
     mustBeMember(flag, {'lat', 'long'});
 
@@ -276,6 +278,10 @@ function compareStiffness(sweeps, oldParameterSet, newParameterSet, USE_MODE, fl
                         reference(4), reference(6), ...
                         kMeasured, kOld, kNew];
     end
+
+    % Calculate the stiffness prediction percent errors for each model
+    sweepResults.pctErrorOld = abs(sweepResults.old - sweepResults.measured) ./ sweepResults.measured * 100;
+    sweepResults.pctErrorNew = abs(sweepResults.new - sweepResults.measured) ./ sweepResults.measured * 100;
 
     % Determine nominal operating conditions
     sweepResults.pNom = round(sweepResults.p / 6894.757);
