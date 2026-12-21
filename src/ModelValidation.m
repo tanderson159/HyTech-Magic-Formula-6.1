@@ -66,28 +66,28 @@ USE_MODE = 211; % Use mode for mfeval
 
 % --- Pure Lateral Slip ---
 
-% sweepIDs = [9, 25; 8, 24; 10, 26];
-% plotSweeps(sweepIDs, latSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'lat');
+sweepIDs = [9, 25; 8, 24; 10, 26];
+plotSweeps(sweepIDs, latSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'lat');
 
 % --- Pure Longitudinal Slip ---
 
-% sweepIDs = [10, 22; 8, 20; 9, 21];
-% plotSweeps(sweepIDs, longSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'long');
+sweepIDs = [10, 22; 8, 20; 9, 21];
+plotSweeps(sweepIDs, longSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'long');
 
 % --- Combined Slip ---
 
-% sweepIDs = [6, 30; 6, 30];
-% plotSweeps(sweepIDs, combSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'comb');
+sweepIDs = [6, 30; 6, 30];
+plotSweeps(sweepIDs, combSweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, 'comb');
 
 % === STIFFNESS TESTS ===
 
 % --- Pure Lateral Slip ---
 latResults = compareStiffness(latSweeps, oldParameterSet, newParameterSet, USE_MODE, 'lat');
-disp(groupsummary(latResults, {'pNom', 'iaNom', 'vNom'}, 'mean', {'pctErrorOld', 'pctErrorNew'}));
+% disp(groupsummary(latResults, {'pNom', 'iaNom', 'vNom'}, 'mean', {'pctErrorOld', 'pctErrorNew'}));
 
 % --- Pure Longitudinal Slip ---
-longResults = compareStiffness(longSweeps, oldParameterSet, newParameterSet, USE_MODE, 'long');
-disp(groupsummary(longResults, {'pNom', 'iaNom', 'vNom'}, 'mean', {'pctErrorOld', 'pctErrorNew'}));
+% longResults = compareStiffness(longSweeps, oldParameterSet, newParameterSet, USE_MODE, 'long');
+% disp(groupsummary(longResults, {'pNom', 'iaNom', 'vNom'}, 'mean', {'pctErrorOld', 'pctErrorNew'}));
 
 % === HELPER FUNCTIONS ===
 
@@ -150,10 +150,15 @@ function plotSweeps(sweepIDs, sweeps, oldParameterSet, newParameterSet, NUM_POIN
 
     if strcmp(flag, 'lat')
         title(t, 'Pure Lateral Slip', 'FontWeight', 'Bold');
+        xlabel(t, 'Slip Angle (deg)');
+        ylabel(t, 'Lateral Force (N)');
     elseif strcmp(flag, 'long')
         title(t, 'Pure Longitudinal Slip', 'FontWeight', 'Bold');
+        xlabel(t, 'Slip Ratio');
+        ylabel(t, 'Longitudinal Force (N)');
     elseif strcmp(flag, 'comb')
         title(t, 'Combined Slip', 'FontWeight', 'Bold');
+        xlabel(t, 'Slip Ratio');
     end
 
     for r = 1:rows
@@ -170,12 +175,18 @@ function plotSweeps(sweepIDs, sweeps, oldParameterSet, newParameterSet, NUM_POIN
             curveInput = repmat(reference, NUM_POINTS, 1);
 
             if strcmp(flag, 'lat')
-                sa = MFinput(:, 3);
-                curveInput(:, 3) = linspace(min(sa), max(sa), NUM_POINTS)';
+                slip = s.sa;
+                force = s.fy;
+                slipCol = 3;
+                forceCol = 2;
             elseif strcmp(flag, 'long') || strcmp(flag, 'comb')
-                sl = MFinput(:, 2);
-                curveInput(:, 2) = linspace(min(sl), max(sl), NUM_POINTS)';
+                slip = s.sl;
+                force = s.fx;
+                slipCol = 2;
+                forceCol = 1;
             end
+
+            curveInput(:, slipCol) = linspace(min(slip), max(slip), NUM_POINTS)';
 
             % Call MFeval with both sets of parameters
             oldCurve = mfeval(oldParameterSet, curveInput, USE_MODE);
@@ -185,38 +196,40 @@ function plotSweeps(sweepIDs, sweeps, oldParameterSet, newParameterSet, NUM_POIN
             nexttile;
             hold on;
 
-            if strcmp(flag, 'lat')
-                plot(s.sa, s.fy, 'o');
-                plot(curveInput(:, 3), oldCurve(:, 2), '-', 'linewidth', 2);
-                plot(curveInput(:, 3), newCurve(:, 2), '-', 'linewidth', 2);
-                xlabel('Slip Angle (rad)');
-                ylabel('Lateral Force (N)');
-            elseif strcmp(flag, 'long')
-                plot(s.sl, s.fx, 'o');
-                plot(curveInput(:, 2), oldCurve(:, 1), '-', 'linewidth', 2);
-                plot(curveInput(:, 2), newCurve(:, 1), '-', 'linewidth', 2);
-                xlabel('Slip Ratio');
-                ylabel('Longitudinal Force (N)');
+            slipFit = curveInput(:, slipCol);
+            forceFitOld = oldCurve(:, forceCol);
+            forceFitNew = newCurve(:, forceCol);
+
+            if strcmp(flag, 'lat') || strcmp(flag, 'long')
+                if strcmp(flag, 'lat')
+                    slip = rad2deg(slip);
+                    slipFit = rad2deg(slipFit);
+                end
+
+                plot(slip, force, 'o');
+                plot(slipFit, forceFitOld, '--', 'LineWidth', 2);
+                plot(slipFit, forceFitNew, '-', 'LineWidth', 2);
             elseif strcmp(flag, 'comb')
                 if mod(r, 2) == 1
-                    plot(s.sl, s.fx, 'o');
-                    plot(curveInput(:, 2), oldCurve(:, 1), '-', 'linewidth', 2);
-                    plot(curveInput(:, 2), newCurve(:, 1), '-', 'linewidth', 2);
-                    xlabel('Slip Ratio');
-                    ylabel('Longitudinal Force (N)');
+                    plot(slip, force, 'o');
+                    plot(slipFit, forceFitOld, '--', 'LineWidth', 2);
+                    plot(slipFit, forceFitNew, '-', 'LineWidth', 2);
                 else
-                    plot(s.sl, s.fy, 'o');
-                    plot(curveInput(:, 2), oldCurve(:, 2), '-', 'linewidth', 2);
-                    plot(curveInput(:, 2), newCurve(:, 2), '-', 'linewidth', 2);
-                    xlabel('Slip Ratio');
-                    ylabel('Lateral Force (N)');
+                    plot(slip, s.fy, 'o');
+                    plot(slipFit, oldCurve(:, 2), '--', 'LineWidth', 2);
+                    plot(slipFit, newCurve(:, 2), '-', 'LineWidth', 2);
                 end
             end
 
             grid on;
-            title(sprintf('Sweep %d: Fz = %.0f N, P = %.1f kPa, IA = %.2f rad', ...
-                    sweepID, reference(1), reference(7) / 1000, reference(4)));
-            legend('Raw Data', 'Old Model', 'New Model');
+            title(sprintf('Sweep %d: Fz = %.0f N, P = %.0f psi, IA = %.0f deg', ...
+                    sweepID, reference(1), reference(7) / 6894.757, rad2deg(reference(4))));
+            
+            if r == 1 && c == 1
+                lgd = legend('Measured', 'Old Model', 'New Model', ...
+                            'Orientation', 'Horizontal');
+                lgd.Layout.Tile = 'south';
+            end
         end
     end
 end
@@ -303,7 +316,7 @@ function sweepResults = compareStiffness(sweeps, oldParameterSet, newParameterSe
     if strcmp(flag, 'lat')
         title(t, 'Cornering Stiffness vs. Normal Load', 'FontWeight', 'Bold');
         xlabel(t, 'Normal Load (N)');
-        ylabel(t, 'Cornering Stiffness (N/°)');
+        ylabel(t, 'Cornering Stiffness (N/deg)');
     elseif strcmp(flag, 'long')
         title(t, 'Longitudinal Slip Stiffness vs. Normal Load', 'FontWeight', 'Bold');
         xlabel(t, 'Normal Load (N)');
@@ -324,9 +337,9 @@ function sweepResults = compareStiffness(sweeps, oldParameterSet, newParameterSe
         hold on;
 
         if strcmp(flag, 'lat')
-            plot(group.fz, group.measured * pi / 180, 'o');
-            plot(group.fz, group.old * pi / 180, '--', 'LineWidth', 2);
-            plot(group.fz, group.new * pi / 180, '-', 'LineWidth', 2);
+            plot(group.fz, rad2deg(group.measured), 'o');
+            plot(group.fz, rad2deg(group.old), '--', 'LineWidth', 2);
+            plot(group.fz, rad2deg(group.new), '-', 'LineWidth', 2);
         elseif strcmp(flag, 'long')
             plot(group.fz, group.measured / 100, 'o');
             plot(group.fz, group.old / 100, '--', 'LineWidth', 2);
