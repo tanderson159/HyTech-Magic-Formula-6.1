@@ -1,0 +1,77 @@
+function [OptimParameterSet, results] = fitStage(InitialParameterSet, inputs, measured, ...
+                                                outputCols, active, options, USE_MODE)
+    % Verify input dimensions
+    assert(size(inputs, 1) == size(measured, 1), ...
+        'Input and measured data must have equal row counts.');
+
+    assert(size(measured, 2) == numel(outputCols), ...
+        'Measured channels must match selected output columns.');
+
+    % Verify active coefficients
+    assert(all(isfield(InitialParameterSet, active)), ...
+        'One or more active coefficients are missing.');
+
+    assert(numel(unique(active)) == numel(active), ...
+        'Duplicate active coefficients detected.');
+
+    % Verify numerical data
+    assert(all(isfinite(inputs), 'all') && ...
+        all(isfinite(measured), 'all'), ...
+        'Nonfinite values detected in fitting data.');
+
+    % Extract initial coefficients
+    seed = zeros(1, numel(active));
+
+    for i = 1:numel(active)
+        seed(i) = InitialParameterSet.(active{i});
+    end
+
+    % Scale optimization variables
+    scale = max(abs(seed), 0.1);
+
+    % Initialize normalized coefficients
+    z0 = zeros(size(seed));
+
+    % Convert optimization variables into a parameter structure
+    buildModel = @(z) updateParameters(InitialParameterSet, active, seed, scale, z);
+
+    % Evaluate model residuals
+    fun = @(z) modelResidual(buildModel(z), inputs, measured, outputCols, USE_MODE);
+
+    % Evaluate the original model
+    rBefore = fun(z0);
+
+    % Optimize active coefficients
+    [zFit, ~, rAfter, exitflag, output] = lsqnonlin(fun, z0, [], [], options);
+
+    % Update optimized parameter structure
+    OptimParameterSet = buildModel(zFit);
+
+    % Store optimization diagnostics
+    results.exitflag = exitflag;
+    results.message = output.message;
+    results.firstorderopt = output.firstorderopt;
+    results.iterations = output.iterations;
+    results.funcCount = output.funcCount;
+
+    % Store fitting performance
+    results.rmseBefore = sqrt(mean(rBefore.^2, 1));
+    results.rmseAfter = sqrt(mean(rAfter.^2, 1));
+
+    % Store coefficient information
+    results.active = active;
+    results.initial = seed;
+    results.optimized = seed + scale .* zFit;
+    results.scale = scale;
+    results.zFit = zFit;
+end
+
+function ParameterSet = updateParameters(ParameterSet, active, seed, scale, z)
+    % Recover coefficient values
+    values = seed + scale .* z;
+
+    % Update active coefficients
+    for i = 1:numel(active)
+        ParameterSet.(active{i}) = values(i);
+    end
+end

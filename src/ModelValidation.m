@@ -1,6 +1,6 @@
 % === DATA LOADING ===
 
-% Data file paths
+% Define file paths
 srcDir = fileparts(mfilename('fullpath'));
 projectDir = fileparts(srcDir);
 
@@ -24,49 +24,17 @@ LongTireData = load(longDataFile);
 oldParameterSet = mfeval.readTIR(oldTirFile);
 newParameterSet = mfeval.readTIR(newTirFile);
 
-% === DATA FILTERING ===
+% === DATA PROCESSING ===
 
-% --- Pure Longitudinal and Combined Slip ---
-
-% Extract slip angle from raw tire data
-% Correct units to conform to ISO-W convention
-sa = -deg2rad(LongTireData.SA); % rad
-
-% Initialize a new structure for combined slip data
-CombTireData = LongTireData;
-
-% Define a threshold for the slip angle
-saThreshold = deg2rad(1);
-
-% Identify pure longitudinal and combined slip measurements
-longIdx = abs(sa) < saThreshold;
-combIdx = abs(sa) >= saThreshold;
-
-% Extract relevant measurements from each data channel
-fieldNames = fieldnames(LongTireData);
-numSamples = numel(sa);
-
-for i = 1:numel(fieldNames)
-    field = fieldNames{i};
-    data = LongTireData.(field);
-
-    % Only filter numerical channels containing time-series data
-    if isnumeric(data) && isvector(data) && numel(data) == numSamples
-        LongTireData.(field) = data(longIdx);
-        CombTireData.(field) = data(combIdx);
-    end
-end
-
-% === SWEEP ISOLATION ===
-
-latSweeps = sweepIsolation(LatTireData, 20, 'lat');
-longSweeps = sweepIsolation(LongTireData, 5, 'long');
-combSweeps = sweepIsolation(CombTireData, 5, 'comb');
+% Prepare and isolate sweeps
+[latSweeps, longSweeps, combSweeps] = prepareTireData(LatTireData, LongTireData);
 
 % === PLOT RESULTS ===
 
+config = getFitConfig();
+
 NUM_POINTS = 300; % Number of points used for each plot
-USE_MODE = 211; % Use mode for mfeval
+USE_MODE = config.useMode; % Use mode for mfeval
 
 % --- Pure Lateral Slip ---
 
@@ -87,60 +55,15 @@ plotSweeps(sweepIDs, combSweeps, oldParameterSet, newParameterSet, NUM_POINTS, U
 
 % --- Pure Lateral Slip ---
 latResults = compareStiffness(latSweeps, oldParameterSet, newParameterSet, USE_MODE, 'lat');
-disp(groupsummary(latResults, {'pNom', 'iaNom', 'vNom'}, 'mean', {'pctErrorOld', 'pctErrorNew'}));
+disp(groupsummary(latResults, {'pNom', 'iaNom', 'vNom'}, 'mean', ...
+                {'pctErrorOld', 'pctErrorNew', 'biasOld', 'biasNew'}));
 
 % --- Pure Longitudinal Slip ---
 longResults = compareStiffness(longSweeps, oldParameterSet, newParameterSet, USE_MODE, 'long');
-disp(groupsummary(longResults, {'pNom', 'iaNom', 'vNom'}, 'mean', {'pctErrorOld', 'pctErrorNew'}));
+disp(groupsummary(longResults, {'pNom', 'iaNom', 'vNom'}, 'mean', ...
+                {'pctErrorOld', 'pctErrorNew', 'biasOld', 'biasNew'}));
 
 % === HELPER FUNCTIONS ===
-
-function sweeps = sweepIsolation(TireData, timeThreshold, flag)
-    % Verify that a valid flag is passed
-    mustBeMember(flag, {'lat', 'long', 'comb'});
-
-    % Extract parameters from raw tire data
-    % Correct some units to conform to ISO-W convention
-    t = TireData.ET; % sec
-    fx = TireData.FX; % N
-    fy = -TireData.FY; % N
-    fz = -TireData.FZ; % N (pos axis upward)
-    sl = TireData.SL; % unitless
-    sa = -deg2rad(TireData.SA); % rad
-    ia = deg2rad(TireData.IA); % rad
-    phit = zeros(size(sa)); % 1/m
-    v = TireData.V ./ 3.6; % m/s
-    p = TireData.P .* 1000; % Pa
-    n = TireData.N .* 2 .* pi ./ 60; % rad/s
-
-    % Change some values based on the flag
-    if strcmp(flag, 'lat')
-        sl = zeros(size(t));
-    elseif strcmp(flag, 'long')
-        sa = zeros(size(t));
-    end
-
-    % Determine the differences in time between each sweep
-    timeDiffs = diff(t(:));
-
-    % Determine the start and end indexes
-    gapIdx = find(timeDiffs >= timeThreshold);
-    startIdx = [1; gapIdx + 1];
-    endIdx = [gapIdx; numel(t)];
-
-    % Store each channel as a column with one row per sample
-    samples = table(t(:), fx(:), fy(:), fz(:), sl(:), sa(:), ia(:), phit(:), v(:), p(:), n(:), ...
-            'VariableNames', {'t', 'fx', 'fy', 'fz', 'sl', 'sa', 'ia', 'phit', 'v', 'p', 'n'});
-
-    % Each struct element contains the channels for one sweep
-    sweeps = struct('t', {}, 'fx', {}, 'fy', {}, 'fz', {}, 'sl', {}, ...
-                    'sa', {}, 'ia', {}, 'phit', {}, 'v', {}, 'p', {}, 'n', {});
-
-    for i = 1:numel(startIdx)
-        rows = startIdx(i):endIdx(i);
-        sweeps(i) = table2struct(samples(rows, :), 'ToScalar', true);
-    end
-end
 
 function plotSweeps(sweepIDs, sweeps, oldParameterSet, newParameterSet, NUM_POINTS, USE_MODE, flag)
     % Verify that a valid flag is passed
@@ -318,9 +241,16 @@ function sweepResults = compareStiffness(sweeps, oldParameterSet, newParameterSe
                         kMeasured, kOld, kNew];
     end
 
-    % Calculate the stiffness prediction percent errors for each model
-    sweepResults.pctErrorOld = (sweepResults.old - sweepResults.measured) ./ sweepResults.measured * 100;
-    sweepResults.pctErrorNew = (sweepResults.new - sweepResults.measured) ./ sweepResults.measured * 100;
+    % Calculate signed percentage errors
+    kRef = abs(sweepResults.measured);
+    kRef(kRef == 0) = NaN;
+
+    sweepResults.biasOld = 100 * (sweepResults.old - sweepResults.measured) ./ kRef;
+    sweepResults.biasNew = 100 * (sweepResults.new - sweepResults.measured) ./ kRef;
+
+    % Calculate absolute percentage errors
+    sweepResults.pctErrorOld = abs(sweepResults.biasOld);
+    sweepResults.pctErrorNew = abs(sweepResults.biasNew);
 
     % Determine nominal operating conditions
     sweepResults.pNom = round(sweepResults.p / 6894.757);
