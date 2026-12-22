@@ -23,147 +23,269 @@ InitialParameterSet = mfeval.readTIR(tirFile);
 % Load configuration
 config = getFitConfig();
 
-active = config.active;
-options = config.options;
-USE_MODE = config.useMode;
-
 % Set nominal model parameters
 InitialParameterSet.NOMPRES = config.nomPres;
 InitialParameterSet.INFLPRES = config.nomPres;
 
 % === DATA PROCESSING ===
 
-% Prepare and isolate sweeps
-[latSweeps, longSweeps, combSweeps] = prepareTireData(LatTireData, LongTireData);
+[latSweeps, longSweeps, ~] = prepareTireData(LatTireData, LongTireData);
 
-% === SWEEP CLASSIFICATION ===
+% === LOAD CROSS-VALIDATION ===
 
-numSweeps = numel(latSweeps);
+latLoadCV = crossValidate(latSweeps, InitialParameterSet, config, 'lat', 'fzNom');
+longLoadCV = crossValidate(longSweeps, InitialParameterSet, config, 'long', 'fzNom');
 
-sweepInfo = table('Size', [numSweeps, 5], ...
-            'VariableTypes', repmat({'double'}, 1, 5), ...
-            'VariableNames', {'sweep', 'fzNom', 'pNom', 'iaNom', 'vNom'});
+% === CAMBER CROSS-VALIDATION ===
 
-for i = 1:numSweeps
-    % Extract current sweep
-    s = latSweeps(i);
+latCamberCV = crossValidate(latSweeps, InitialParameterSet, config, 'lat', 'iaNom');
+longCamberCV = crossValidate(longSweeps, InitialParameterSet, config, 'long', 'iaNom');
 
-    % Determine median operating conditions
-    fz = median(s.fz, 'omitnan');
-    p = median(s.p, 'omitnan');
-    ia = median(s.ia, 'omitnan');
-    v = median(s.v, 'omitnan');
+% === VELOCITY CROSS-VALIDATION ===
 
-    % Determine nominal operating conditions
-    fzNom = 50 * round(fz / (50 * 4.44822)); % lbf
-    pNom = round(p / 6894.757); % psi
-    iaNom = round(rad2deg(ia)); % deg
-    vNom = round(v * 2.23694); % mph
+latVelocityCV = crossValidate(latSweeps, InitialParameterSet, config, 'lat', 'vNom');
+longVelocityCV = crossValidate(longSweeps, InitialParameterSet, config, 'long', 'vNom');
 
-    % Update sweep information
-    sweepInfo{i, :} = [i, fzNom, pNom, iaNom, vNom];
+% === DISPLAY RESULTS ===
+
+displayCVResults(latLoadCV);
+displayCVResults(latCamberCV);
+displayCVResults(latVelocityCV);
+
+displayCVResults(longLoadCV);
+displayCVResults(longCamberCV);
+displayCVResults(longVelocityCV);
+
+% === PLOT RESULTS ===
+
+plotCrossValidation(latLoadCV);
+plotCrossValidation(latCamberCV);
+plotCrossValidation(latVelocityCV);
+
+plotCrossValidation(longLoadCV);
+plotCrossValidation(longCamberCV);
+plotCrossValidation(longVelocityCV);
+
+% === HELPER FUNCTIONS ===
+
+function sweepInfo = classifySweeps(sweeps)
+    numSweeps = numel(sweeps);
+
+    sweepInfo = table('Size', [numSweeps, 5], ...
+                'VariableTypes', repmat({'double'}, 1, 5), ...
+                'VariableNames', {'sweep', 'fzNom', 'pNom', 'iaNom', 'vNom'});
+
+    for i = 1:numSweeps
+        % Extract current sweep
+        s = sweeps(i);
+
+        % Determine median operating conditions
+        fz = median(s.fz, 'omitnan');
+        p = median(s.p, 'omitnan');
+        ia = median(s.ia, 'omitnan');
+        v = median(s.v, 'omitnan');
+
+        % Determine nominal operating conditions
+        fzNom = 50 * round(fz / (50 * 4.44822)); % lbf
+        pNom = round(p / 6894.757); % psi
+        iaNom = round(rad2deg(ia)); % deg
+        vNom = round(v * 2.23694); % mph
+
+        % Update sweep information
+        sweepInfo{i, :} = [i, fzNom, pNom, iaNom, vNom];
+    end
 end
 
-% === CROSS-VALIDATION ===
+function results = crossValidate(sweeps, InitialParameterSet, config, flag, groupVar)
+    % Verify valid function arguments
+    mustBeMember(flag, {'lat', 'long'});
+    mustBeMember(groupVar, {'fzNom', 'iaNom', 'vNom'});
 
-% Identify unique nominal vertical loads
-loadLevels = unique(sweepInfo.fzNom);
+    % Extract fitting configuration
+    options = config.options;
+    USE_MODE = config.useMode;
 
-% Determine number of folds
-numFolds = numel(loadLevels);
+    % Determine fitting stage
+    if strcmp(flag, 'lat')
+        active = config.active.fy;
+        channel = 'fy';
+        outputCol = 2;
+    elseif strcmp(flag, 'long')
+        active = config.active.fx;
+        channel = 'fx';
+        outputCol = 1;
+    end
 
-% Pre-allocate a results table
-cvResults = table('Size', [numFolds, 7], ...
-            'VariableTypes', repmat({'double'}, 1, 7), ...
-            'VariableNames', {'fold', 'fzNom', 'trainRMSE', 'valRMSE', ...
-                            'trainNRMSE', 'valNRMSE', 'exitflag'});
+    % Classify sweeps by nominal operating conditions
+    sweepInfo = classifySweeps(sweeps);
 
-% Store optimized parameters and diagnostics
-foldModels = cell(numFolds, 1);
-foldDiagnostics = cell(numFolds, 1);
+    % Identify unique values of the selected operating condition
+    levels = unique(sweepInfo.(groupVar));
 
-% Store held-out residuals and measurements
-foldResiduals = cell(numFolds, 1);
-foldMeasured = cell(numFolds, 1);
+    % Determine number of folds
+    numFolds = numel(levels);
 
-for i = 1:numFolds
-    % Select the held-out load
-    valLoad = loadLevels(i);
+    % Pre-allocate a results table
+    cvResults = table('Size', [numFolds, 7], ...
+                'VariableTypes', repmat({'double'}, 1, 7), ...
+                'VariableNames', {'fold', groupVar, 'trainRMSE', 'valRMSE', ...
+                                'trainNRMSE', 'valNRMSE', 'exitflag'});
 
-    % Identify training and validation sweeps
-    valIdx = sweepInfo.fzNom == valLoad;
-    trainIdx = ~valIdx;
+    % Store optimized parameters and diagnostics
+    foldModels = cell(numFolds, 1);
+    foldDiagnostics = cell(numFolds, 1);
 
-    % Partition the dataset
-    trainSweeps = latSweeps(trainIdx);
-    valSweeps = latSweeps(valIdx);
+    % Store held-out residuals and measurements
+    foldResiduals = cell(numFolds, 1);
+    foldMeasured = cell(numFolds, 1);
 
-    % Construct training and validation datasets
-    trainData = buildFitData(trainSweeps, 'lat');
-    valData = buildFitData(valSweeps, 'lat');
+    for i = 1:numFolds
+        % Select the held-out operating condition
+        valLevel = levels(i);
 
-    % Fit pure lateral slip coefficients using training data
-    [FoldParameterSet, foldResults] = fitStage( ...
-        InitialParameterSet, trainData.inputs, trainData.fy, ...
-        2, active.fy, options, USE_MODE);
+        % Identify training and validation sweeps
+        valIdx = sweepInfo.(groupVar) == valLevel;
+        trainIdx = ~valIdx;
 
-    % Evaluate model on held-out measurements
-    valResidual = modelResidual(FoldParameterSet, ...
-        valData.inputs, valData.fy, 2, USE_MODE);
-    
-    % Calculate training and validation RMSE
-    trainRMSE = foldResults.rmseAfter;
-    valRMSE = sqrt(mean(valResidual.^2));
+        % Partition the dataset
+        trainSweeps = sweeps(trainIdx);
+        valSweeps = sweeps(valIdx);
 
-    % Calculate normalized RMSE
-    trainNRMSE = 100 * trainRMSE / sqrt(mean(trainData.fy.^2));
-    valNRMSE = 100 * valRMSE / sqrt(mean(valData.fy.^2));
+        % Construct training and validation datasets
+        trainData = buildFitData(trainSweeps, flag);
+        valData = buildFitData(valSweeps, flag);
 
-    % Store cross-validation results
-    cvResults{i, :} = [i, valLoad, trainRMSE, valRMSE, ...
-                        trainNRMSE, valNRMSE, foldResults.exitflag];
-    
-    % Retain the optimized parameters and diagnostics
-    foldModels{i} = FoldParameterSet;
-    foldDiagnostics{i} = foldResults;
+        % Extract measured forces
+        trainMeasured = trainData.(channel);
+        valMeasured = valData.(channel);
 
-    % Retain validation residuals and measured forces
-    foldResiduals{i} = valResidual;
-    foldMeasured{i} = valData.fy;
+        % Fit coefficients using training data
+        [FoldParameterSet, foldResults] = fitStage( ...
+            InitialParameterSet, trainData.inputs, trainMeasured, ...
+            outputCol, active, options, USE_MODE);
+
+        % Check optimization termination
+        if foldResults.exitflag <= 0
+            warning('Optimization did not converge for %s = %g.', ...
+                    groupVar, valLevel);
+        end
+
+        % Evaluate model on held-out measurements
+        valResidual = modelResidual(FoldParameterSet, ...
+            valData.inputs, valMeasured, outputCol, USE_MODE);
+        
+        % Calculate training and validation RMSE
+        trainRMSE = foldResults.rmseAfter;
+        valRMSE = sqrt(mean(valResidual.^2));
+
+        % Calculate normalized RMSE
+        trainNRMSE = 100 * trainRMSE / sqrt(mean(trainMeasured.^2));
+        valNRMSE = 100 * valRMSE / sqrt(mean(valMeasured.^2));
+
+        % Store performance metrics
+        cvResults{i, :} = [i, valLevel, trainRMSE, valRMSE, ...
+                            trainNRMSE, valNRMSE, foldResults.exitflag];
+        
+        % Retain the optimized parameters and diagnostics
+        foldModels{i} = FoldParameterSet;
+        foldDiagnostics{i} = foldResults;
+
+        % Retain validation residuals and measurements
+        foldResiduals{i} = valResidual;
+        foldMeasured{i} = valMeasured;
+    end
+
+    % Combine held-out residuals and measurements
+    allResiduals = vertcat(foldResiduals{:});
+    allMeasured = vertcat(foldMeasured{:});
+
+    % Calculate overall performance
+    results.rmse = sqrt(mean(allResiduals.^2));
+    results.nrmse = 100 * norm(allResiduals) / norm(allMeasured);
+    results.meanFoldNRMSE = mean(cvResults.valNRMSE);
+    results.maxFoldNRMSE = max(cvResults.valNRMSE);
+    results.converged = all(cvResults.exitflag > 0);
+
+    % Experiment information
+    results.flag = flag;
+    results.groupVar = groupVar;
+    results.active = active;
+    results.sweepInfo = sweepInfo;
+
+    % Performance table
+    results.cvResults = cvResults;
+
+    % Optimization information
+    results.foldModels = foldModels;
+    results.foldDiagnostics = foldDiagnostics;
+
+    % Experimental measurements and residuals
+    results.foldResiduals = foldResiduals;
+    results.foldMeasured = foldMeasured;
 end
 
-disp(cvResults);
+function displayCVResults(results)
 
-% === CROSS-VALIDATION SUMMARY ===
+    if strcmp(results.flag, 'lat')
+        channel = 'PURE LATERAL SLIP';
+    else
+        channel = 'PURE LONGITUDINAL SLIP';
+    end
 
-% Combine validation results from all folds
-allResiduals = vertcat(foldResiduals{:});
-allMeasured = vertcat(foldMeasured{:});
+    fprintf('=== %s | %s ===\n', channel, results.groupVar);
 
-% Calculate performance metrics
-cvRMSE = sqrt(mean(allResiduals.^2));
-cvNRMSE = 100 * norm(allResiduals) / norm(allMeasured);
-meanFoldNRMSE = mean(cvResults.valNRMSE);
-maxFoldNRMSE = max(cvResults.valNRMSE);
+    disp(results.cvResults);
 
-% Display results
-fprintf('=== CROSS-VALIDATION SUMMARY ===\n');
-fprintf('Overall RMSE: %.3f N\n', cvRMSE);
-fprintf('Overall NRMSE: %.3f%%\n', cvNRMSE);
-fprintf('Mean fold NRMSE: %.3f%%\n', meanFoldNRMSE);
-fprintf('Maximum fold NRMSE: %.3f%%\n', maxFoldNRMSE);
+    fprintf('Overall RMSE: %.3f N\n', results.rmse);
+    fprintf('Overall NRMSE: %.3f%%\n', results.nrmse);
+    fprintf('Mean Fold NRMSE: %.3f%%\n', results.meanFoldNRMSE);
+    fprintf('Maximum Fold NRMSE: %.3f%%\n', results.maxFoldNRMSE);
 
-% === CROSS-VALIDATION RESULTS ===
+    if ~results.converged
+        warning('One or more optimization folds did not converge.');
+    end
 
-figure;
+    fprintf('\n');
+end
 
-bar(cvResults.fzNom, [cvResults.trainNRMSE, cvResults.valNRMSE]);
+function plotCrossValidation(results)
+    % Extract validation results
+    cvResults = results.cvResults;
+    groupVar = results.groupVar;
+    flag = results.flag;
 
-xlabel('Held-Out Normal Load (lbf)');
-ylabel('Normalized RMSE (%)');
+    % Determine plot title
+    if strcmp(flag, 'lat')
+        plotTitle = 'Pure Lateral Slip';
+    elseif strcmp(flag, 'long')
+        plotTitle = 'Pure Longitudinal Slip';
+    end
 
-title('Pure Lateral Slip Cross-Validation', 'FontWeight', 'Bold');
+    % Determine horizontal axis label
+    switch groupVar
+        case 'fzNom'
+            xLabel = 'Held-Out Normal Load (lbf)';
+        case 'iaNom'
+            xLabel = 'Held-Out Camber Angle (deg)';
+        case 'vNom'
+            xLabel = 'Held-Out Velocity (mph)';
+    end
 
-legend('Training', 'Validation', 'Location', 'best');
+    % Create bar chart
+    figure;
 
-grid on;
+    bar(cvResults.(groupVar), [cvResults.trainNRMSE, cvResults.valNRMSE]);
+
+    xlabel(xLabel);
+    ylabel('Normalized RMSE (%)');
+
+    xticks(cvResults.(groupVar));
+
+    title([plotTitle, ' Cross-Validation'], 'FontWeight', 'Bold');
+
+    subtitle(sprintf('Overall NRMSE = %.2f%%', results.nrmse));
+
+    legend('Training', 'Validation');
+
+    grid on;
+end
