@@ -319,8 +319,8 @@ function sweepResults = compareStiffness(sweeps, oldParameterSet, newParameterSe
     end
 
     % Calculate the stiffness prediction percent errors for each model
-    sweepResults.pctErrorOld = abs(sweepResults.old - sweepResults.measured) ./ sweepResults.measured * 100;
-    sweepResults.pctErrorNew = abs(sweepResults.new - sweepResults.measured) ./ sweepResults.measured * 100;
+    sweepResults.pctErrorOld = (sweepResults.old - sweepResults.measured) ./ sweepResults.measured * 100;
+    sweepResults.pctErrorNew = (sweepResults.new - sweepResults.measured) ./ sweepResults.measured * 100;
 
     % Determine nominal operating conditions
     sweepResults.pNom = round(sweepResults.p / 6894.757);
