@@ -58,16 +58,17 @@ function plotRunData(TireData, flag)
     mustBeMember(flag, {'cornering', 'drive/brake'});
 
     % Extract the relevant parameters for plotting
-    % Correct some units to conform to ISO-W convention
     t = TireData.ET; % sec
-    sa = -deg2rad(TireData.SA); % rad
+    sa = -TireData.SA; % deg
     sl = TireData.SL; % unitless
     fz = -TireData.FZ; % N (pos axis upward)
-    p = TireData.P .* 1000; % Pa
-    ia = deg2rad(TireData.IA); % rad
+    p = TireData.P ./ 6.894757; % psi
+    ia = TireData.IA; % deg
 
     figure;
-    tiles = tiledlayout(5,1);
+    tiles = tiledlayout(5, 1, ...
+                        'TileSpacing', 'compact', ...
+                        'Padding', 'compact');
 
     if strcmp(flag, 'cornering')
         title(tiles, 'Run 16: Free-Rolling (Cornering)', 'FontWeight', 'Bold');
@@ -79,7 +80,7 @@ function plotRunData(TireData, flag)
     
     ax(1) = nexttile;
     plot(t, sa);
-    ylabel('Slip Angle (rad)');
+    ylabel('Slip Angle (deg)');
     grid on;
 
     ax(2) = nexttile;
@@ -94,12 +95,12 @@ function plotRunData(TireData, flag)
 
     ax(4) = nexttile;
     plot(t, p);
-    ylabel('Pressure (Pa)');
+    ylabel('Pressure (psi)');
     grid on;
 
     ax(5) = nexttile;
     plot(t, ia);
-    ylabel('Inclination Angle (rad)');
+    ylabel('Inclination Angle (deg)');
     grid on;
 
     linkaxes(ax, 'x');
