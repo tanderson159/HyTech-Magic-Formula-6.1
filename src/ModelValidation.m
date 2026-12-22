@@ -38,19 +38,23 @@ CombTireData = LongTireData;
 % Define a threshold for the slip angle
 saThreshold = deg2rad(1);
 
-% Isolate ranges of run with ~0 SA for pure longitudinal slip
+% Identify pure longitudinal and combined slip measurements
 longIdx = abs(sa) < saThreshold;
-fieldNames = fieldnames(LongTireData);
-for i = 5:length(fieldNames)
-    field = fieldNames{i};
-    LongTireData.(field) = LongTireData.(field)(longIdx);
-end
-
-% Isolate ranges of run with nonzero SA for combined slip
 combIdx = abs(sa) >= saThreshold;
-for i = 5:length(fieldNames)
+
+% Extract relevant measurements from each data channel
+fieldNames = fieldnames(LongTireData);
+numSamples = numel(sa);
+
+for i = 1:numel(fieldNames)
     field = fieldNames{i};
-    CombTireData.(field) = CombTireData.(field)(combIdx);
+    data = LongTireData.(field);
+
+    % Only filter numerical channels containing time-series data
+    if isnumeric(data) && isvector(data) && numel(data) == numSamples
+        LongTireData.(field) = data(longIdx);
+        CombTireData.(field) = data(combIdx);
+    end
 end
 
 % === SWEEP ISOLATION ===
@@ -83,11 +87,11 @@ plotSweeps(sweepIDs, combSweeps, oldParameterSet, newParameterSet, NUM_POINTS, U
 
 % --- Pure Lateral Slip ---
 latResults = compareStiffness(latSweeps, oldParameterSet, newParameterSet, USE_MODE, 'lat');
-% disp(groupsummary(latResults, {'pNom', 'iaNom', 'vNom'}, 'mean', {'pctErrorOld', 'pctErrorNew'}));
+disp(groupsummary(latResults, {'pNom', 'iaNom', 'vNom'}, 'mean', {'pctErrorOld', 'pctErrorNew'}));
 
 % --- Pure Longitudinal Slip ---
-% longResults = compareStiffness(longSweeps, oldParameterSet, newParameterSet, USE_MODE, 'long');
-% disp(groupsummary(longResults, {'pNom', 'iaNom', 'vNom'}, 'mean', {'pctErrorOld', 'pctErrorNew'}));
+longResults = compareStiffness(longSweeps, oldParameterSet, newParameterSet, USE_MODE, 'long');
+disp(groupsummary(longResults, {'pNom', 'iaNom', 'vNom'}, 'mean', {'pctErrorOld', 'pctErrorNew'}));
 
 % === HELPER FUNCTIONS ===
 
@@ -146,7 +150,9 @@ function plotSweeps(sweepIDs, sweeps, oldParameterSet, newParameterSet, NUM_POIN
     [rows, cols] = size(sweepIDs);
 
     figure;
-    t = tiledlayout(rows, cols);
+    t = tiledlayout(rows, cols, ...
+                    'TileSpacing', 'compact', ...
+                    'Padding', 'compact');
 
     if strcmp(flag, 'lat')
         title(t, 'Pure Lateral Slip', 'FontWeight', 'Bold');
@@ -179,11 +185,22 @@ function plotSweeps(sweepIDs, sweeps, oldParameterSet, newParameterSet, NUM_POIN
                 force = s.fy;
                 slipCol = 3;
                 forceCol = 2;
-            elseif strcmp(flag, 'long') || strcmp(flag, 'comb')
+            elseif strcmp(flag, 'long')
                 slip = s.sl;
                 force = s.fx;
                 slipCol = 2;
                 forceCol = 1;
+            elseif strcmp(flag, 'comb')
+                slip = s.sl;
+                slipCol = 2;
+
+                if mod(r, 2) == 1
+                    force = s.fx;
+                    forceCol = 1;
+                else
+                    force = s.fy;
+                    forceCol = 2;
+                end
             end
 
             curveInput(:, slipCol) = linspace(min(slip), max(slip), NUM_POINTS)';
@@ -193,37 +210,46 @@ function plotSweeps(sweepIDs, sweeps, oldParameterSet, newParameterSet, NUM_POIN
             newCurve = mfeval(newParameterSet, curveInput, USE_MODE);
 
             % Plot raw data vs. fitted models
-            nexttile;
+            ax = nexttile;
             hold on;
 
             slipFit = curveInput(:, slipCol);
             forceFitOld = oldCurve(:, forceCol);
             forceFitNew = newCurve(:, forceCol);
 
-            if strcmp(flag, 'lat') || strcmp(flag, 'long')
-                if strcmp(flag, 'lat')
-                    slip = rad2deg(slip);
-                    slipFit = rad2deg(slipFit);
-                end
+            % Convert slip angle to degrees for plotting
+            if strcmp(flag, 'lat')
+                slip = rad2deg(slip);
+                slipFit = rad2deg(slipFit);
+            end
 
-                plot(slip, force, 'o');
-                plot(slipFit, forceFitOld, '--', 'LineWidth', 2);
-                plot(slipFit, forceFitNew, '-', 'LineWidth', 2);
-            elseif strcmp(flag, 'comb')
+            plot(slip, force, 'o');
+            plot(slipFit, forceFitOld, '--', 'LineWidth', 2);
+            plot(slipFit, forceFitNew, '-', 'LineWidth', 2);
+
+            % Assign a separate y-axis label to each combined slip row
+            if strcmp(flag, 'comb') && c == 1
                 if mod(r, 2) == 1
-                    plot(slip, force, 'o');
-                    plot(slipFit, forceFitOld, '--', 'LineWidth', 2);
-                    plot(slipFit, forceFitNew, '-', 'LineWidth', 2);
+                    ylabel(ax, 'Longitudinal Force (N)');
                 else
-                    plot(slip, s.fy, 'o');
-                    plot(slipFit, oldCurve(:, 2), '--', 'LineWidth', 2);
-                    plot(slipFit, newCurve(:, 2), '-', 'LineWidth', 2);
+                    ylabel(ax, 'Lateral Force (N)');
                 end
             end
 
             grid on;
-            title(sprintf('Sweep %d: Fz = %.0f N, P = %.0f psi, IA = %.0f deg', ...
-                    sweepID, reference(1), reference(7) / 6894.757, rad2deg(reference(4))));
+
+            fz = reference(1);
+            p = reference(7) / 6894.757;
+            ia = rad2deg(reference(4));
+            sa = rad2deg(reference(3));
+
+            if strcmp(flag, 'comb')
+                title(sprintf('Sweep %d: Fz = %.0f N, P = %.0f psi, IA = %.0f°, SA = %.0f°', ...
+                            sweepID, fz, p, ia, sa));
+            else
+                title(sprintf('Sweep %d: Fz = %.0f N, P = %.0f psi, IA = %.0f°', ...
+                            sweepID, fz, p, ia));
+            end
             
             if r == 1 && c == 1
                 lgd = legend('Measured', 'Old Model', 'New Model', ...
@@ -311,19 +337,23 @@ function sweepResults = compareStiffness(sweeps, oldParameterSet, newParameterSe
 
     % Initialize the figure
     figure;
-    t = tiledlayout('flow');
+    t = tiledlayout('flow', ...
+                    'TileSpacing', 'compact', ...
+                    'Padding', 'compact');
 
     if strcmp(flag, 'lat')
         title(t, 'Cornering Stiffness vs. Normal Load', 'FontWeight', 'Bold');
-        xlabel(t, 'Normal Load (N)');
         ylabel(t, 'Cornering Stiffness (N/deg)');
+        scale = pi / 180;
     elseif strcmp(flag, 'long')
         title(t, 'Longitudinal Slip Stiffness vs. Normal Load', 'FontWeight', 'Bold');
-        xlabel(t, 'Normal Load (N)');
         ylabel(t, 'Longitudinal Slip Stiffness (N/% slip)');
+        scale = 1 / 100;
     end
 
-    % Pre-allocate as a graphics object array
+    xlabel(t, 'Normal Load (N)');
+
+    % Pre-allocate axes as a graphics object array
     ax = gobjects(1, numGroups);
     
     for i = 1:numGroups
@@ -336,15 +366,12 @@ function sweepResults = compareStiffness(sweeps, oldParameterSet, newParameterSe
         xlim([200, inf]);
         hold on;
 
-        if strcmp(flag, 'lat')
-            plot(group.fz, rad2deg(group.measured), 'o');
-            plot(group.fz, rad2deg(group.old), '--', 'LineWidth', 2);
-            plot(group.fz, rad2deg(group.new), '-', 'LineWidth', 2);
-        elseif strcmp(flag, 'long')
-            plot(group.fz, group.measured / 100, 'o');
-            plot(group.fz, group.old / 100, '--', 'LineWidth', 2);
-            plot(group.fz, group.new / 100, '-', 'LineWidth', 2);
-        end
+        p1 = plot(group.fz, group.old * scale, ...
+                '--', 'Color', [0.9600 0.4660 0.1600], 'LineWidth', 2, 'DisplayName', 'Old Model');
+        p2 = plot(group.fz, group.new * scale, ...
+                '-', 'Color', [1.0000 0.9090 0.3920], 'LineWidth', 2, 'DisplayName', 'New Model');
+        p3 = plot(group.fz, group.measured * scale, ...
+                'o', 'Color', [0.1490 0.5490 0.8660], 'MarkerFaceColor', [0.1490 0.5490 0.8660], 'MarkerSize', 5, 'DisplayName', 'Measured');
 
         grid on;
 
@@ -356,7 +383,7 @@ function sweepResults = compareStiffness(sweeps, oldParameterSet, newParameterSe
                         p, ia, v));
         
         if i == 1
-            lgd = legend('Measured', 'Old Model', 'New Model', ...
+            lgd = legend([p3, p1, p2], ...
                     'Orientation', 'horizontal');
             lgd.Layout.Tile = 'south';   
         end
