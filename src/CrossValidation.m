@@ -43,8 +43,32 @@ longCamberCV = crossValidate(longSweeps, InitialParameterSet, config, 'long', 'i
 
 % === VELOCITY CROSS-VALIDATION ===
 
-latVelocityCV = crossValidate(latSweeps, InitialParameterSet, config, 'lat', 'vNom');
-longVelocityCV = crossValidate(longSweeps, InitialParameterSet, config, 'long', 'vNom');
+% Classify operating conditions
+latInfo = classifySweeps(latSweeps);
+longInfo = classifySweeps(longSweeps);
+
+% Select common pressure and camber conditions
+latIdx = latInfo.pNom == 12 & latInfo.iaNom == 0;
+longIdx = longInfo.pNom == 12 & longInfo.iaNom == 0;
+
+% Extract sweeps for controlled velocity validation
+latVelocitySweeps = latSweeps(latIdx);
+longVelocitySweeps = longSweeps(longIdx);
+
+% Create a new configuration
+velocityConfig = config;
+
+% Remove coefficients requiring pressure or camber variation
+velocityConfig.active.fy = setdiff(config.active.fy, ...
+    {'PKY3', 'PPY1', 'PPY3'}, 'stable');
+
+velocityConfig.active.fx = setdiff(config.active.fx, ...
+    {'PPX1', 'PPX3'}, 'stable');
+
+latVelocityCV = crossValidate(latVelocitySweeps, InitialParameterSet, ...
+                            velocityConfig, 'lat', 'vNom');
+longVelocityCV = crossValidate(longVelocitySweeps, InitialParameterSet, ...
+                            velocityConfig, 'long', 'vNom');
 
 % === DISPLAY RESULTS ===
 
