@@ -44,9 +44,9 @@ InitialParameterSet.INFLPRES = config.nomPres;
 [latSweeps, longSweeps, combSweeps] = prepareTireData(LatTireData, LongTireData);
 
 % Construct MFeval input matrices
-latData = buildFitData(latSweeps, 'lat');
-longData = buildFitData(longSweeps, 'long');
-combData = buildFitData(combSweeps, 'comb');
+latData = buildFitData(latSweeps, 'lat', config);
+longData = buildFitData(longSweeps, 'long', config);
+combData = buildFitData(combSweeps, 'comb', config);
 
 % === PARAMETER OPTIMIZATION ===
 
@@ -55,14 +55,14 @@ OptimParameterSet = InitialParameterSet;
 % Stage 1: Pure lateral slip
 [OptimParameterSet, results.fy] = fitStage( ...
     OptimParameterSet, latData.inputs, latData.fy, ...
-    2, active.fy, options, USE_MODE);
+    2, active.fy, options, USE_MODE, latData.weights);
 
 fitOutput(results.fy, 'STAGE 1: PURE LATERAL SLIP');
 
 % Stage 2: Pure longitudinal slip
 [OptimParameterSet, results.fx] = fitStage( ...
     OptimParameterSet, longData.inputs, longData.fx, ...
-    1, active.fx, options, USE_MODE);
+    1, active.fx, options, USE_MODE, longData.weights);
 
 fitOutput(results.fx, 'STAGE 2: PURE LONGITUDINAL SLIP');
 
@@ -109,9 +109,3 @@ end
 
 % Write fitted parameters to a new TIR file
 writeFittedTIR(templateFile, outputFile, OptimParameterSet);
-
-% Save fitting configuration and optimization results
-resultsFile = fullfile(modelsDir, 'FitResults.mat');
-
-save(resultsFile, 'results', 'config', ...
-     'InitialParameterSet', 'OptimParameterSet');

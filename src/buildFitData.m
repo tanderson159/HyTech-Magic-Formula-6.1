@@ -1,4 +1,4 @@
-function data = buildFitData(sweeps, flag)
+function data = buildFitData(sweeps, flag, config)
     mustBeMember(flag, {'lat', 'long', 'comb'});
 
     % Concatenate input channels
@@ -22,4 +22,31 @@ function data = buildFitData(sweeps, flag)
     data.fx = vertcat(sweeps.fx);
     data.fy = vertcat(sweeps.fy);
     data.mz = vertcat(sweeps.mz);
+
+    % Determine whether regional weighting is applicable
+    if config.region.enabled && ~strcmp(flag, 'comb')
+        % Pre-allocate storage for individual sweep weights
+        sweepWeights = cell(numel(sweeps), 1);
+
+        for i = 1:numel(sweeps)
+            % Classify experimental samples
+            regions = classifyRegions(sweeps(i), flag, config);
+
+            % Calculate individual sample weights
+            sweepWeights{i} = calculateWeights(regions, config);
+        end
+
+        % Concatenate sample weights
+        data.weights = vertcat(sweepWeights{:});
+    else
+        data.weights = ones(size(data.inputs, 1), 1);
+    end
+
+    % Verify weight dimensions
+    assert(isequal(size(data.weights), [size(data.inputs, 1), 1]), ...
+        'Sample weights must match the number of input rows.');
+
+    % Verify weight normalization
+    assert(abs(mean(data.weights) - 1) < 1e-10, ...
+        'Mean sample weight must equal one.');
 end

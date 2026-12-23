@@ -63,7 +63,7 @@ velocityConfig.active.fy = setdiff(config.active.fy, ...
     {'PKY3', 'PPY1', 'PPY3'}, 'stable');
 
 velocityConfig.active.fx = setdiff(config.active.fx, ...
-    {'PPX1', 'PPX3'}, 'stable');
+    {'PPX1', 'PPX3', 'PCX1'}, 'stable');
 
 latVelocityCV = crossValidate(latVelocitySweeps, InitialParameterSet, ...
                             velocityConfig, 'lat', 'vNom');
@@ -163,6 +163,10 @@ function results = crossValidate(sweeps, InitialParameterSet, config, flag, grou
     foldResiduals = cell(numFolds, 1);
     foldMeasured = cell(numFolds, 1);
 
+    % Disable regional weighting for validation data
+    validationConfig = config;
+    validationConfig.region.enabled = false;
+
     for i = 1:numFolds
         % Select the held-out operating condition
         valLevel = levels(i);
@@ -176,8 +180,8 @@ function results = crossValidate(sweeps, InitialParameterSet, config, flag, grou
         valSweeps = sweeps(valIdx);
 
         % Construct training and validation datasets
-        trainData = buildFitData(trainSweeps, flag);
-        valData = buildFitData(valSweeps, flag);
+        trainData = buildFitData(trainSweeps, flag, config);
+        valData = buildFitData(valSweeps, flag, validationConfig);
 
         % Extract measured forces
         trainMeasured = trainData.(channel);
@@ -186,7 +190,7 @@ function results = crossValidate(sweeps, InitialParameterSet, config, flag, grou
         % Fit coefficients using training data
         [FoldParameterSet, foldResults] = fitStage( ...
             InitialParameterSet, trainData.inputs, trainMeasured, ...
-            outputCol, active, options, USE_MODE);
+            outputCol, active, options, USE_MODE, trainData.weights);
 
         % Check optimization termination
         if foldResults.exitflag <= 0

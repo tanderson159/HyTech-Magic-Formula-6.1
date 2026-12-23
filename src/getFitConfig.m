@@ -65,5 +65,5 @@ function config = getFitConfig()
     config.region.smoothWindow = 3;
 
     % Regional weights (linear, transitional, saturation)
-    config.region.weights = [0.30, 0.35, 0.35];
+    config.region.weights = [0.50, 0.25, 0.25];
 end

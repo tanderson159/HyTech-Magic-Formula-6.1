@@ -1,5 +1,18 @@
-function [OptimParameterSet, results] = fitStage(InitialParameterSet, inputs, measured, ...
-                                                outputCols, active, options, USE_MODE)
+function [OptimParameterSet, results] = fitStage(InitialParameterSet, inputs, measured, outputCols, ...
+                                                active, options, USE_MODE, weights)
+    % Apply uniform weights if none are provided
+    if nargin < 8
+        weights = ones(size(inputs, 1), 1);
+    end
+
+    % Verify weight dimensions
+    assert(isequal(size(weights), [size(inputs, 1), 1]), ...
+        'Weights must be an N-by-1 column vector.');
+
+    % Verify numerical validity of weights
+    assert(all(isfinite(weights)) && all(weights > 0), ...
+        'Weights must be finite and positive.');
+    
     % Verify input dimensions
     assert(size(inputs, 1) == size(measured, 1), ...
         'Input and measured data must have equal row counts.');
@@ -35,17 +48,26 @@ function [OptimParameterSet, results] = fitStage(InitialParameterSet, inputs, me
     % Convert optimization variables into a parameter structure
     buildModel = @(z) updateParameters(InitialParameterSet, active, seed, scale, z);
 
-    % Evaluate model residuals
-    fun = @(z) modelResidual(buildModel(z), inputs, measured, outputCols, USE_MODE);
+    % Evaluate unweighted model residuals
+    rawResidual = @(z) modelResidual(buildModel(z), inputs, measured, outputCols, USE_MODE);
 
-    % Evaluate the original model
-    rBefore = fun(z0);
+    % Calculate square root of sample weights
+    sqrtWeights = sqrt(weights);
+
+    % Construct weighted optimization objective
+    fun = @(z) sqrtWeights .* rawResidual(z);
+
+    % Evaluate original unweighted residuals
+    rBefore = rawResidual(z0);
 
     % Optimize active coefficients
-    [zFit, ~, rAfter, exitflag, output] = lsqnonlin(fun, z0, [], [], options);
+    [zFit, ~, ~, exitflag, output] = lsqnonlin(fun, z0, [], [], options);
 
     % Update optimized parameter structure
     OptimParameterSet = buildModel(zFit);
+
+    % Evaluate optimized unweighted residuals
+    rAfter = rawResidual(zFit);
 
     % Store optimization diagnostics
     results.exitflag = exitflag;
@@ -57,6 +79,10 @@ function [OptimParameterSet, results] = fitStage(InitialParameterSet, inputs, me
     % Store fitting performance
     results.rmseBefore = sqrt(mean(rBefore.^2, 1));
     results.rmseAfter = sqrt(mean(rAfter.^2, 1));
+
+    % Store weighted fitting performance
+    results.weightedRMSEBefore = sqrt(sum(weights .* rBefore.^2, 1) / sum(weights));
+    results.weightedRMSEAfter = sqrt(sum(weights .* rAfter.^2, 1) / sum(weights));
 
     % Store coefficient information
     results.active = active;
