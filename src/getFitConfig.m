@@ -51,8 +51,8 @@ function config = getFitConfig()
     config.region.saThreshold = deg2rad(1);
     config.region.slThreshold = 0.01;
 
-    % Peak region threshold
-    config.region.peakThreshold = 0.95;
+    % Saturation threshold
+    config.region.saturationThreshold = 0.95;
 
     % Slip interval widths for peak detection
     config.region.saBinWidth = deg2rad(0.25);
@@ -64,6 +64,6 @@ function config = getFitConfig()
     % Moving median window size
     config.region.smoothWindow = 3;
 
-    % Regional weights (linear, transitional, peak, post-peak)
-    config.region.weights = [0.30, 0.25, 0.30, 0.15];
+    % Regional weights (linear, transitional, saturation)
+    config.region.weights = [0.30, 0.35, 0.35];
 end

@@ -3,13 +3,13 @@ function plotRegions(sweeps, sweepIdx, flag, config)
     mustBeMember(flag, {'lat', 'long'});
 
     % Define region colors
-    colors = [0.20 0.60 1.00;  % Linear
+    colors = [0.20 0.60 1.00;    % Linear
             0.30 0.80 0.40;    % Transitional
-            1.00 0.65 0.15;    % Peak
-            0.95 0.25 0.25];   % Post-peak
+            1.00 0.65 0.15];   % Saturation
 
-    regionNames = {'Linear', 'Transitional', ...
-                   'Peak', 'Post-Peak'};
+    regionNames = {'Linear', 'Transitional', 'Saturation'};
+
+    numRegions = numel(regionNames);
 
     % Determine plot information
     if strcmp(flag, 'lat')
@@ -60,10 +60,10 @@ function plotRegions(sweeps, sweepIdx, flag, config)
         hold(ax, 'on');
         grid(ax, 'on');
 
-        h = gobjects(4, 1);
+        h = gobjects(numRegions, 1);
 
         % Plot each region independently
-        for r = 1:4
+        for r = 1:numRegions
             idx = regions == r;
 
             h(r) = scatter(ax, slip(idx), force(idx), ...

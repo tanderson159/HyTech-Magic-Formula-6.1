@@ -15,8 +15,8 @@ function regions = classifyRegions(sweep, flag, config)
         binWidth = config.region.slBinWidth;
     end
 
-    % Extract peak threshold
-    peakThreshold = config.region.peakThreshold;
+    % Extract saturation threshold
+    saturationThreshold = config.region.saturationThreshold;
 
     % Initialize region assignments
     regions = zeros(size(slip));
@@ -70,50 +70,31 @@ function regions = classifyRegions(sweep, flag, config)
         % Identify maximum representative force
         [peakForce, peakIdx] = max(smoothForce);
 
-        % Determine minimum force for peak classification
-        peakLimit = peakThreshold * peakForce;
+        % Determine minimum force for saturation classification
+        saturationLimit = saturationThreshold * peakForce;
 
         % Search backwards from the peak
         startIdx = peakIdx;
 
-        while startIdx > 1 && smoothForce(startIdx - 1) >= peakLimit
+        while startIdx > 1 && smoothForce(startIdx - 1) >= saturationLimit
             startIdx = startIdx - 1;
         end
 
-        % Identify the last bin above the peak threshold
-        endIdx = find(smoothForce >= peakLimit, 1, 'last');
-
-        % Require a sustained reduction in force
-        if numel(smoothForce) - endIdx < 2
-            endIdx = numel(smoothForce);
-        end
-
-        % Determine slip magnitude at peak region onset
-        peakStart = uniqueBins(startIdx) * binWidth;
-
-        % Determine slip magnitude at post-peak onset
-        if endIdx < numel(uniqueBins)
-            postPeakStart = uniqueBins(endIdx + 1) * binWidth;
-        else
-            postPeakStart = Inf;
-        end
+        % Determine slip magnitude at saturation onset
+        saturationStart = uniqueBins(startIdx) * binWidth;
 
         % Identify transitional samples
-        transitionIdx = slipMag < peakStart;
+        transitionIdx = slipMag < saturationStart;
 
-        % Identify peak samples
-        peakRegionIdx = slipMag >= peakStart & slipMag < postPeakStart;
-
-        % Identify post-peak samples
-        postPeakIdx = slipMag >= postPeakStart;
+        % Identify saturation samples
+        saturationIdx = slipMag >= saturationStart;
 
         % Assign regions to original experimental samples
         regions(idx(transitionIdx)) = 2;
-        regions(idx(peakRegionIdx)) = 3;
-        regions(idx(postPeakIdx)) = 4;
+        regions(idx(saturationIdx)) = 3;
     end
 
     % Verify that all samples have been classified
-    assert(all(regions >= 1 & regions <= 4), ...
+    assert(all(regions >= 1 & regions <= 3), ...
         'One or more experimental samples remain unclassified.');
 end
