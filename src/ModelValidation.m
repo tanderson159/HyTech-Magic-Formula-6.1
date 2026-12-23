@@ -9,6 +9,7 @@ modelsDir = fullfile(projectDir, 'models');
 
 latDataFile = fullfile(dataDir, 'B1965run16.mat'); % Data for pure lateral slip
 longDataFile = fullfile(dataDir, 'B1654run36.mat'); % Data for pure longitudinal and combined slip
+
 oldTirFile = fullfile(dataDir, 'HyTech_Hoosier_LC0_8in_8psi_MF52.tir'); % TIR file from MF52
 newTirFile = fullfile(modelsDir, 'HyTech_Hoosier_LC0_8in_8psi_MF61.tir'); % TIR file from MF61
 
@@ -167,10 +168,10 @@ function plotSweeps(sweepIDs, sweeps, oldParameterSet, newParameterSet, NUM_POIN
             sa = rad2deg(reference(3));
 
             if strcmp(flag, 'comb')
-                title(sprintf('Sweep %d: Fz = %.0f N, P = %.0f psi, IA = %.0f°, SA = %.0f°', ...
+                title(sprintf('Sweep %d | Fz = %.0f N | P = %.0f psi | IA = %.0f° | SA = %.0f°', ...
                             sweepID, fz, p, ia, sa));
             else
-                title(sprintf('Sweep %d: Fz = %.0f N, P = %.0f psi, IA = %.0f°', ...
+                title(sprintf('Sweep %d | Fz = %.0f N | P = %.0f psi | IA = %.0f°', ...
                             sweepID, fz, p, ia));
             end
             
@@ -309,7 +310,7 @@ function sweepResults = compareStiffness(sweeps, oldParameterSet, newParameterSe
         ia = groupConditions.iaNom(i);
         v = groupConditions.vNom(i);
 
-        title(sprintf('P = %d psi, IA = %d°, V = %d mph', ...
+        title(sprintf('P = %d psi | IA = %d° | V = %d mph', ...
                         p, ia, v));
         
         if i == 1

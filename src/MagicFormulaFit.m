@@ -9,6 +9,7 @@ modelsDir = fullfile(projectDir, 'models');
 
 latDataFile = fullfile(dataDir, 'B1965run16.mat'); % Data for pure lateral slip
 longDataFile = fullfile(dataDir, 'B1654run36.mat'); % Data for pure longitudinal and combined slip
+
 tirFile = fullfile(dataDir, 'HyTech_Hoosier_LC0_8in_8psi_MF52.tir'); % TIR file from MF52
 templateFile = fullfile(dataDir, 'MF61_template.tir'); % Template TIR file for MF61
 outputFile = fullfile(modelsDir, 'HyTech_Hoosier_LC0_8in_8psi_MF61.tir'); % Output TIR file for fitted parameters

@@ -61,7 +61,7 @@ function plotRunData(TireData, flag)
     t = TireData.ET; % sec
     sa = -TireData.SA; % deg
     sl = TireData.SL; % unitless
-    fz = -TireData.FZ; % N (pos axis upward)
+    fz = -TireData.FZ / 4.44822; % lbf (pos axis upward)
     p = TireData.P ./ 6.894757; % psi
     ia = TireData.IA; % deg
 
@@ -90,7 +90,7 @@ function plotRunData(TireData, flag)
 
     ax(3) = nexttile;
     plot(t, fz);
-    ylabel('Normal Load (N)');
+    ylabel('Normal Load (lbf)');
     grid on;
 
     ax(4) = nexttile;
