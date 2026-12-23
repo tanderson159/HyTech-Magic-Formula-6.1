@@ -1,20 +1,12 @@
+% === PROJECT CONFIGURATION ===
+
+paths = getProjectPaths();
+config = getFitConfig();
+
 % === DATA LOADING ===
 
-% Define file paths
-srcDir = fileparts(mfilename('fullpath'));
-projectDir = fileparts(srcDir);
-
-dataDir = fullfile(projectDir, 'data');
-
-latDataFile = fullfile(dataDir, 'B1965run16.mat'); 
-longDataFile = fullfile(dataDir, 'B1654run36.mat');
-
-% Load experimental data
-LatTireData = load(latDataFile);
-LongTireData = load(longDataFile);
-
-% Load configuration
-config = getFitConfig();
+LatTireData = load(paths.latData);
+LongTireData = load(paths.longData);
 
 % Prepare experimental sweeps
 [latSweeps, longSweeps, ~] = prepareTireData(LatTireData, LongTireData);

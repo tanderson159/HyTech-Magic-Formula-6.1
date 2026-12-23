@@ -1,1 +1,8 @@
-models
+# Experimental TTC data
+/data/raw/
+
+# Generated tire models
+/models/
+
+# Generated analysis results
+/results/

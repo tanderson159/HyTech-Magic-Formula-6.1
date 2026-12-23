@@ -1,29 +1,15 @@
-% === DATA LOADING ===
+% === PROJECT CONFIGURATION ===
 
-% Define file paths
-srcDir = fileparts(mfilename('fullpath'));
-projectDir = fileparts(srcDir);
-
-dataDir = fullfile(projectDir, 'data');
-
-latDataFile = fullfile(dataDir, 'B1965run16.mat'); 
-longDataFile = fullfile(dataDir, 'B1654run36.mat');
-
-tirFile = fullfile(dataDir, 'HyTech_Hoosier_LC0_8in_8psi_MF52.tir');
-
-% Load experimental data
-LatTireData = load(latDataFile);
-LongTireData = load(longDataFile);
-
-% Load initial tire model
-InitialParameterSet = mfeval.readTIR(tirFile);
-
-% === FITTING CONFIGURATION ===
-
-% Load configuration
+paths = getProjectPaths();
 config = getFitConfig();
 
-% Set nominal model parameters
+% === DATA LOADING ===
+
+LatTireData = load(paths.latData);
+LongTireData = load(paths.longData);
+
+InitialParameterSet = mfeval.readTIR(paths.initialTir);
+
 InitialParameterSet.NOMPRES = config.nomPres;
 InitialParameterSet.INFLPRES = config.nomPres;
 
@@ -89,6 +75,14 @@ plotCrossValidation(latVelocityCV);
 plotCrossValidation(longLoadCV);
 plotCrossValidation(longCamberCV);
 plotCrossValidation(longVelocityCV);
+
+% === SAVE RESULTS ===
+
+save(paths.cvResults, ...
+    'latLoadCV', 'longLoadCV', ...
+    'latCamberCV', 'longCamberCV', ...
+    'latVelocityCV', 'longVelocityCV', ...
+    'config', 'velocityConfig');
 
 % === HELPER FUNCTIONS ===
 
