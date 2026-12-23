@@ -1,5 +1,4 @@
 function config = getFitConfig()
-
     % === MODEL SETTINGS ===
 
     config.nomPres = 55160; % Pa
@@ -43,4 +42,28 @@ function config = getFitConfig()
     config.active.combMz = {'SSZ1', 'SSZ2', ...
                             'SSZ3', 'SSZ4'};
 
+    % === REGIONAL WEIGHTING ===
+
+    % Enable regional weighting
+    config.region.enabled = true;
+
+    % Linear region thresholds
+    config.region.saThreshold = deg2rad(1);
+    config.region.slThreshold = 0.01;
+
+    % Peak region threshold
+    config.region.peakThreshold = 0.95;
+
+    % Slip interval widths for peak detection
+    config.region.saBinWidth = deg2rad(0.25);
+    config.region.slBinWidth = 0.005;
+
+    % Minimum number of samples per bin
+    config.region.minSamples = 3;
+
+    % Moving median window size
+    config.region.smoothWindow = 3;
+
+    % Regional weights (linear, transitional, peak, post-peak)
+    config.region.weights = [0.30, 0.25, 0.30, 0.15];
 end
