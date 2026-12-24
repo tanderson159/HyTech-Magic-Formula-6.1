@@ -4,19 +4,13 @@ paths = getProjectPaths();
 config = getFitConfig();
 
 active = config.active;
-options = config.options;
-USE_MODE = config.useMode;
 
 % === DATA LOADING ===
 
 LatTireData = load(paths.latData);
 LongTireData = load(paths.longData);
 
-InitialParameterSet = mfeval.readTIR(paths.initialTir);
-
-% Set nominal model parameters
-InitialParameterSet.NOMPRES = config.nomPres;
-InitialParameterSet.INFLPRES = config.nomPres;
+InitialParameterSet = initializeParameters(paths, config);
 
 % === DATA PROCESSING ===
 
@@ -35,21 +29,21 @@ OptimParameterSet = InitialParameterSet;
 % Stage 1: Pure lateral slip
 [OptimParameterSet, results.fy] = fitStage( ...
     OptimParameterSet, latData.inputs, latData.fy, ...
-    2, active.fy, options, USE_MODE, latData.weights);
+    2, active.fy, config, latData.weights);
 
 fitOutput(results.fy, 'STAGE 1: PURE LATERAL SLIP');
 
 % Stage 2: Pure longitudinal slip
 [OptimParameterSet, results.fx] = fitStage( ...
     OptimParameterSet, longData.inputs, longData.fx, ...
-    1, active.fx, options, USE_MODE, longData.weights);
+    1, active.fx, config, longData.weights);
 
 fitOutput(results.fx, 'STAGE 2: PURE LONGITUDINAL SLIP');
 
 % Stage 3: Pure aligning moment
 [OptimParameterSet, results.mz] = fitStage( ...
     OptimParameterSet, latData.inputs, latData.mz, ...
-    6, active.mz, options, USE_MODE);
+    6, active.mz, config);
 
 fitOutput(results.mz, 'STAGE 3: ALIGNING MOMENT');
 
@@ -57,14 +51,14 @@ fitOutput(results.mz, 'STAGE 3: ALIGNING MOMENT');
 [OptimParameterSet, results.comb] = fitStage( ...
     OptimParameterSet, combData.inputs, ...
     [combData.fx, combData.fy], ...
-    [1 2], active.comb, options, USE_MODE);
+    [1 2], active.comb, config);
 
 fitOutput(results.comb, 'STAGE 4: COMBINED SLIP (FX/FY)');
 
 % Stage 5: Combined aligning moment
 [OptimParameterSet, results.combMz] = fitStage( ...
     OptimParameterSet, combData.inputs, combData.mz, ...
-    6, active.combMz, options, USE_MODE);
+    6, active.combMz, config);
 
 fitOutput(results.combMz, 'STAGE 5: COMBINED SLIP (MZ)');
 

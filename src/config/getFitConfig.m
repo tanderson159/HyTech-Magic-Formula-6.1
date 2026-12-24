@@ -47,6 +47,63 @@ function config = getFitConfig()
     config.active.combMz = {'SSZ1', 'SSZ2', ...
                             'SSZ3', 'SSZ4'};
 
+    % === FIXED COEFFICIENT OVERRIDES ===
+
+    config.fixed.PEX1 = 0.1940276391;
+
+    config.fixed.RCX1 = 1;
+    config.fixed.RHX1 = 0;
+
+    config.fixed.RBY3 = 0;
+    config.fixed.RBY4 = 0;
+
+    config.fixed.RCY1 = -0.8216499357;
+    config.fixed.RHY2 = 0.03222492071;
+
+    config.fixed.RVY1 = 0;
+    config.fixed.RVY2 = 0;
+    config.fixed.RVY3 = 0;
+    config.fixed.RVY4 = 10;
+
+    % === INITIAL GUESS OVERRIDES ===
+
+    config.initial.RBX1 = 12;
+    config.initial.RBX2 = 8;
+    config.initial.REX1 = 0;
+    config.initial.REX2 = 0;
+
+    config.initial.RBY1 = 11;
+    config.initial.RBY2 = 5;
+
+    % === COEFFICIENT BOUNDS ===
+
+    % Pure lateral
+    config.bounds.PKY2 = [0.05, 3];
+    config.bounds.PKY5 = [-5, 150];
+    config.bounds.PPY2 = [-1, 2];
+
+    % Pure longitudinal
+    config.bounds.PCX1 = [0.75, 1.8];
+    config.bounds.PDX1 = [1, 5];
+
+    % Pure aligning moment
+    config.bounds.QCZ1 = [0.8, 3];
+    config.bounds.QDZ1 = [0.01, 0.8];
+
+    % Combined longitudinal
+    config.bounds.RBX1 = [0.1, 60];
+    config.bounds.RBX2 = [0, 40];
+    config.bounds.RBX3 = [-1000, 1000];
+
+    % Combined lateral
+    config.bounds.RBY1 = [1, 2000];
+    config.bounds.RBY2 = [0, 30];
+    config.bounds.RHY1 = [-0.04, 0.04];
+
+    % Combined longitudinal curvature
+    config.bounds.ExaLow = [-10, 1];
+    config.bounds.ExaHigh = [-10, 1];
+
     % === REGIONAL WEIGHTING ===
 
     % Enable regional weighting

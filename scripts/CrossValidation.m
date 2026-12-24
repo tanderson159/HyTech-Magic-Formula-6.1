@@ -8,10 +8,7 @@ config = getFitConfig();
 LatTireData = load(paths.latData);
 LongTireData = load(paths.longData);
 
-InitialParameterSet = mfeval.readTIR(paths.initialTir);
-
-InitialParameterSet.NOMPRES = config.nomPres;
-InitialParameterSet.INFLPRES = config.nomPres;
+InitialParameterSet = initializeParameters(paths, config);
 
 % === DATA PROCESSING ===
 
@@ -46,7 +43,7 @@ velocityConfig = config;
 
 % Remove coefficients requiring pressure or camber variation
 velocityConfig.active.fy = setdiff(config.active.fy, ...
-    {'PKY3', 'PPY1', 'PPY3'}, 'stable');
+    {'PKY3', 'PKY5', 'PPY1', 'PPY2', 'PPY3'}, 'stable');
 
 velocityConfig.active.fx = setdiff(config.active.fx, ...
     {'PPX1', 'PPX3', 'PCX1'}, 'stable');
@@ -120,7 +117,6 @@ function results = crossValidate(sweeps, InitialParameterSet, config, flag, grou
     mustBeMember(groupVar, {'fzNom', 'iaNom', 'vNom'});
 
     % Extract fitting configuration
-    options = config.options;
     USE_MODE = config.useMode;
 
     % Determine fitting stage
@@ -184,7 +180,7 @@ function results = crossValidate(sweeps, InitialParameterSet, config, flag, grou
         % Fit coefficients using training data
         [FoldParameterSet, foldResults] = fitStage( ...
             InitialParameterSet, trainData.inputs, trainMeasured, ...
-            outputCol, active, options, USE_MODE, trainData.weights);
+            outputCol, active, config, trainData.weights);
 
         % Check optimization termination
         if foldResults.exitflag <= 0
