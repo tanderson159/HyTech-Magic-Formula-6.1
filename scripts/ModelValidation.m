@@ -286,7 +286,8 @@ function sweepResults = compareStiffness(sweeps, oldParameterSet, newParameterSe
         p2 = plot(group.fz, group.new * scale, ...
                 '-', 'Color', [1.0000 0.9090 0.3920], 'LineWidth', 2, 'DisplayName', 'New Model');
         p3 = plot(group.fz, group.measured * scale, ...
-                'o', 'Color', [0.1490 0.5490 0.8660], 'MarkerFaceColor', [0.1490 0.5490 0.8660], 'MarkerSize', 5, 'DisplayName', 'Measured');
+                'o', 'Color', [0.1490 0.5490 0.8660], 'MarkerFaceColor', [0.1490 0.5490 0.8660], ...
+                'MarkerSize', 5, 'DisplayName', 'Measured');
 
         grid on;
 

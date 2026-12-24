@@ -1,5 +1,5 @@
 function regions = classifyRegions(sweep, flag, config)
-    % Verify slip type
+    % Verify that a valid flag is passed
     mustBeMember(flag, {'lat', 'long'});
 
     % Extract relevant channels

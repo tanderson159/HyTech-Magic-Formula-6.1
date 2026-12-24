@@ -10,17 +10,12 @@ function fitOutput(results, stageName)
 
     % Display fitting performance
     if isscalar(results.rmseAfter)
-
         fprintf('RMSE: %.3f -> %.3f\n\n', ...
                 results.rmseBefore, results.rmseAfter);
-
     else
-
         fprintf('RMSE (Fx): %.3f -> %.3f\n', ...
                 results.rmseBefore(1), results.rmseAfter(1));
-
         fprintf('RMSE (Fy): %.3f -> %.3f\n\n', ...
                 results.rmseBefore(2), results.rmseAfter(2));
-
     end
 end

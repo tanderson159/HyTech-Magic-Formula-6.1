@@ -1,4 +1,5 @@
 function data = buildFitData(sweeps, flag, config)
+    % Verify that a valid flag is passed
     mustBeMember(flag, {'lat', 'long', 'comb'});
 
     % Concatenate input channels

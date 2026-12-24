@@ -1,5 +1,5 @@
 function plotRegions(sweeps, sweepIdx, flag, config)
-    % Verify slip type
+    % Verify that a valid flag is passed
     mustBeMember(flag, {'lat', 'long'});
 
     % Define region colors
