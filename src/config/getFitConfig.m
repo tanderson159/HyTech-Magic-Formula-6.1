@@ -101,8 +101,8 @@ function config = getFitConfig()
     config.bounds.RHY1 = [-0.04, 0.04];
 
     % Combined longitudinal curvature
-    config.bounds.ExaLow = [-10, 1];
-    config.bounds.ExaHigh = [-10, 1];
+    config.bounds.REX1 = [-2, 0.8];
+    config.bounds.REX2 = [0, 1.65];
 
     % === REGIONAL WEIGHTING ===
 

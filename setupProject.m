@@ -9,6 +9,9 @@ addpath(genpath(fullfile(projectDir, 'src')));
 % Add executable scripts to MATLAB path
 addpath(fullfile(projectDir, 'scripts'));
 
+% Add application directory to MATLAB path
+addpath(fullfile(projectDir, 'app'));
+
 % Load project paths
 paths = getProjectPaths();
 

@@ -43,33 +43,6 @@ function [OptimParameterSet, results] = fitStage(InitialParameterSet, inputs, me
         seed(i) = InitialParameterSet.(active{i});
     end
 
-    % Store optimization variable names
-    optNames = active;
-
-    % Identify combined longitudinal curvature coefficients
-    idxREX1 = strcmp(active, 'REX1');
-    idxREX2 = strcmp(active, 'REX2');
-
-    assert(any(idxREX1) == any(idxREX2), ...
-        'REX1 and REX2 must be optimized together.');
-
-    % Transform curvature coefficients into endpoint values
-    if any(idxREX1)
-        fz0 = InitialParameterSet.FNOMIN;
-
-        dfzLow = (120 - fz0) / fz0;
-        dfzHigh = (1230 - fz0) / fz0;
-
-        REX1 = seed(idxREX1);
-        REX2 = seed(idxREX2);
-
-        seed(idxREX1) = REX1 + REX2 * dfzLow;
-        seed(idxREX2) = REX1 + REX2 * dfzHigh;
-
-        optNames{idxREX1} = 'ExaLow';
-        optNames{idxREX2} = 'ExaHigh';
-    end
-
     % Scale optimization variables
     scale = max(abs(seed), 0.1);
 
@@ -77,7 +50,7 @@ function [OptimParameterSet, results] = fitStage(InitialParameterSet, inputs, me
     ub = inf(size(seed));
 
     for i = 1:numel(active)
-        name = optNames{i};
+        name = active{i};
 
         if isfield(bounds, name)
             limits = bounds.(name);
@@ -131,49 +104,19 @@ function [OptimParameterSet, results] = fitStage(InitialParameterSet, inputs, me
 
     % Store coefficient information
     results.active = active;
-    results.initial = zeros(size(seed));
-    results.optimized = zeros(size(seed));
+    results.initial = seed;
+    results.optimized = seed + scale .* zFit;
 
-    for i = 1:numel(active)
-        name = active{i};
-
-        results.initial(i) = InitialParameterSet.(name);
-        results.optimized(i) = OptimParameterSet.(name);
-    end
-
-    results.optNames = optNames;
     results.scale = scale;
     results.zFit = zFit;
 end
 
-function ParameterSet = updateParameters(ParameterSet, active, seed, scale, z)
-    % Recover coefficient values
+function ParameterSet = updateParameters( ...
+    ParameterSet, active, seed, scale, z)
+
     values = seed + scale .* z;
 
-    % Update active coefficients
     for i = 1:numel(active)
         ParameterSet.(active{i}) = values(i);
-    end
-
-    % Identify curvature coefficients
-    idxREX1 = strcmp(active, 'REX1');
-    idxREX2 = strcmp(active, 'REX2');
-
-    % Convert endpoint values back to MF coefficients
-    if any(idxREX1) && any(idxREX2)
-
-        ExaLow = values(idxREX1);
-        ExaHigh = values(idxREX2);
-
-        fz0 = ParameterSet.FNOMIN;
-
-        dfzLow = (120 - fz0) / fz0;
-        dfzHigh = (1230 - fz0) / fz0;
-
-        ParameterSet.REX2 = ...
-            (ExaHigh - ExaLow) / (dfzHigh - dfzLow);
-
-        ParameterSet.REX1 = ...
-            ExaLow - ParameterSet.REX2 * dfzLow;
     end
 end
