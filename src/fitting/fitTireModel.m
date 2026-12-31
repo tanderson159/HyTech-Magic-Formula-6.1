@@ -46,6 +46,11 @@ function fit = fitTireModel(config, paths, onStage)
     fit.config = config;
     fit.results = results;
 
+    % Store experimental sweeps for validation
+    fit.sweeps.lat = latSweeps;
+    fit.sweeps.long = longSweeps;
+    fit.sweeps.comb = combSweeps;
+
     function runStage(key, label, inputs, measured, columns, varargin)
        % Optimize stage coefficients
        [model, stage] = fitStage(...

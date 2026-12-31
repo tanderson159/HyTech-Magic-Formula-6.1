@@ -1,5 +1,4 @@
 function ParameterSet = initializeParameters(paths, config)
-
     % Read initial tire parameters
     ParameterSet = mfeval.readTIR(paths.initialTir);
 
